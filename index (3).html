@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#1e293b">
+    <title>براند الوعد للملابس - نظام الإدارة المتكامل</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.0.4/tesseract.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+</head>
+<body>
+    <header class="app-header">
+        <div class="brand-info">
+            <img id="appLogo" src="" alt="Logo" class="brand-logo hidden">
+            <div>
+                <h1 id="storeNameDisplay">براند الوعد للملابس</h1>
+                <small id="storeAddressDisplay">القناطر الخيرية - شلقان - شارع وسط البلد</small>
+            </div>
+        </div>
+        <div class="header-actions">
+            <span id="syncStatus" class="status-badge offline">أوفلاين</span>
+            <button id="roleToggleBtn" class="btn btn-sm btn-warning" onclick="openRoleModal()">وضع البائع</button>
+        </div>
+    </header>
+
+    <main id="appContainer">
+        <section id="tab-pos" class="tab-content active">
+            <div class="card">
+                <div class="search-bar-group">
+                    <input type="text" id="posSearchInput" placeholder="ابحث بالكود أو اسم الصنف..." oninput="searchPOSItems()">
+                    <button class="btn btn-primary" onclick="startBarcodeScanner('pos')">📷 باركود</button>
+                </div>
+                <div id="posSearchResults" class="search-dropdown hidden"></div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h3>سلة المبيعات</h3>
+                    <button class="btn btn-sm btn-outline" onclick="openFreeExchangeModal()">🔄 استبدال بدون فاتورة</button>
+                </div>
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>الصنف (مقاس/لون)</th>
+                                <th>الكمية</th>
+                                <th>السعر</th>
+                                <th>الإجمالي</th>
+                                <th>حذف</th>
+                            </tr>
+                        </thead>
+                        <tbody id="posCartBody"></tbody>
+                    </table>
+                </div>
+
+                <div class="pos-summary">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>نوع العملية</label>
+                            <select id="saleType" onchange="toggleSaleTypeFields()">
+                                <option value="sale">بيع مباشر</option>
+                                <option value="layaway">حجز بعربون</option>
+                                <option value="online">أوردر أونلاين / شحن</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>طريقة الدفع</label>
+                            <select id="paymentMethod">
+                                <option value="cash">كاش (درج)</option>
+                                <option value="vodafone">فودافون كاش / انستاباي</option>
+                                <option value="visa">فيزا</option>
+                                <option value="credit">آجل (على الحساب)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>الخصم (ج.م)</label>
+                            <input type="number" id="posDiscount" value="0" min="0" oninput="calculatePOSTotals()">
+                        </div>
+                        <div class="form-group" id="depositGroup" style="display:none;">
+                            <label>المبلغ المدفوع / العربون</label>
+                            <input type="number" id="posPaidAmount" value="0" min="0" oninput="calculatePOSTotals()">
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>اسم العميل (اختياري)</label>
+                            <input type="text" id="posCustomerName" placeholder="عميل نقدي">
+                        </div>
+                        <div class="form-group">
+                            <label>رقم الواتساب</label>
+                            <input type="tel" id="posCustomerPhone" placeholder="010xxxxxxxx">
+                        </div>
+                    </div>
+
+                    <div id="onlineFields" style="display:none;" class="form-row">
+                        <div class="form-group">
+                            <label>عنوان الشحن</label>
+                            <input type="text" id="onlineAddress" placeholder="العنوان بالتفصيل">
+                        </div>
+                        <div class="form-group">
+                            <label>شركة الشحن / المندوب</label>
+                            <input type="text" id="shippingCompany" placeholder="اسم الشركة">
+                        </div>
+                    </div>
+
+                    <div class="totals-box">
+                        <div>الإجمالي النهائي: <strong id="posGrandTotal">0.00</strong> ج.م</div>
+                        <div id="posRemainingBox" style="display:none;">المتبقي: <strong id="posRemaining">0.00</strong> ج.م</div>
+                    </div>
+
+                    <div class="action-buttons-grid">
+                        <button class="btn btn-success btn-lg" onclick="completeSale(false)">✅ حفظ الفاتورة</button>
+                        <button class="btn btn-primary btn-lg" onclick="completeSale(true)">🖨️ حفظ وطباعة ريسيت</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="tab-inventory" class="tab-content">
+            <div class="card">
+                <div class="card-header">
+                    <h3>إدارة المخزن والوارد</h3>
+                    <div class="btn-group">
+                        <button class="btn btn-smart" onclick="openSmartOCRModal()">✨ الفاتورة الذكية (كاميرا/صور/PDF)</button>
+                        <button class="btn btn-primary" onclick="openAddItemModal()">➕ إضافة صنف</button>
+                        <button class="btn btn-outline" onclick="openCycleCountModal()">📋 جرد سريع</button>
+                    </div>
+                </div>
+                <div class="search-bar-group">
+                    <input type="text" id="invSearchInput" placeholder="بحث في المخزن بالكود أو الاسم أو اللون..." oninput="renderInventory()">
+                    <select id="invFilterStock" onchange="renderInventory()">
+                        <option value="all">كل الأصناف</option>
+                        <option value="low">نواقص المخزن فقط</option>
+                    </select>
+                </div>
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>الكود</th>
+                                <th>الصنف (مقاس/لون)</th>
+                                <th>الكمية</th>
+                                <th class="admin-only">التكلفة</th>
+                                <th>سعر البيع</th>
+                                <th>إجراءات</th>
+                            </tr>
+                        </thead>
+                        <tbody id="inventoryTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section id="tab-invoices" class="tab-content">
+            <div class="card">
+                <div class="sub-tabs">
+                    <button class="sub-tab active" onclick="switchInvoiceSubTab('sales', this)">فواتير المبيعات</button>
+                    <button class="sub-tab" onclick="switchInvoiceSubTab('purchases', this)">فواتير المشتريات</button>
+                    <button class="sub-tab" onclick="switchInvoiceSubTab('layaway', this)">الحجوزات والعربون</button>
+                    <button class="sub-tab" onclick="switchInvoiceSubTab('online', this)">أوردرات الأونلاين</button>
+                </div>
+                <input type="text" id="invoiceSearchInput" placeholder="بحث برقم الفاتورة أو اسم العميل/المورد..." oninput="renderInvoicesList()" style="margin-bottom:10px;">
+                <div id="invoicesListContainer"></div>
+            </div>
+        </section>
+
+        <section id="tab-reports" class="tab-content">
+            <div class="card">
+                <h3>تقفيل الوردية والمصاريف اليومية</h3>
+                <div class="stats-grid" id="shiftStatsGrid"></div>
+                <div class="form-row" style="margin-top:15px;">
+                    <input type="text" id="expenseDesc" placeholder="بند المصروف (كهرباء، شحن، أكياس...)">
+                    <input type="number" id="expenseAmount" placeholder="المبلغ">
+                    <button class="btn btn-danger" onclick="addDailyExpense()">خصم مصروف</button>
+                </div>
+                <div id="expensesList" style="margin-top:10px;"></div>
+            </div>
+
+            <div class="card admin-only">
+                <h3>تقارير الذكاء التجاري والعمولات</h3>
+                <div class="sub-tabs">
+                    <button class="sub-tab active" onclick="renderBusinessReport('bestsellers')">🔥 الأكثر مبيعاً</button>
+                    <button class="sub-tab" onclick="renderBusinessReport('slow')">❄️ الأصناف الراكدة</button>
+                    <button class="sub-tab" onclick="renderBusinessReport('commissions')">💰 عمولات البائعين</button>
+                    <button class="sub-tab" onclick="renderBusinessReport('logs')">🛡️ سجل المراقبة السري</button>
+                </div>
+                <div id="businessReportContainer" style="margin-top:10px;"></div>
+            </div>
+        </section>
+
+        <section id="tab-admin" class="tab-content admin-only">
+            <div class="card">
+                <h3>إعدادات المحل واللوجو والتسعير</h3>
+                <div class="form-group">
+                    <label>رفع لوجو المحل الخاص بك</label>
+                    <input type="file" id="logoUploadInput" accept="image/*" onchange="handleLogoUpload(event)">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>اسم المحل</label>
+                        <input type="text" id="settingStoreName">
+                    </div>
+                    <div class="form-group">
+                        <label>العنوان</label>
+                        <input type="text" id="settingStoreAddress">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>نسبة الربح السرية الافتراضية (%)</label>
+                        <input type="number" id="settingProfitMargin" value="50">
+                    </div>
+                    <div class="form-group">
+                        <label>حد تنبيه النواقص</label>
+                        <input type="number" id="settingLowStock" value="3">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>الرقم السري للمدير</label>
+                        <input type="password" id="settingAdminPin" value="1234">
+                    </div>
+                    <div class="form-group">
+                        <label>مقاس طابعة الريسيت</label>
+                        <select id="settingPrinterSize">
+                            <option value="80mm">80mm</option>
+                            <option value="58mm">58mm</option>
+                        </select>
+                    </div>
+                </div>
+                <button class="btn btn-primary" onclick="saveGeneralSettings()">💾 حفظ الإعدادات</button>
+            </div>
+
+            <div class="card">
+                <h3>صلاحيات وعمولات البائعين</h3>
+                <div class="form-row">
+                    <input type="text" id="newSellerName" placeholder="اسم البائع">
+                    <input type="number" id="newSellerCommission" placeholder="نسبة العمولة %">
+                    <button class="btn btn-success" onclick="addSeller()">إضافة بائع</button>
+                </div>
+                <div class="permissions-box" style="margin-top:10px;">
+                    <label><input type="checkbox" id="permDiscount"> السماح للبائع بعمل خصومات</label>
+                    <label><input type="checkbox" id="permReturn"> السماح للبائع بعمل مرتجعات</label>
+                    <label><input type="checkbox" id="permViewStock"> السماح للبائع برؤية كميات المخزن</label>
+                </div>
+                <button class="btn btn-outline btn-sm" onclick="saveSellerPermissions()" style="margin-top:8px;">تحديث الصلاحيات</button>
+                <div id="sellersList" style="margin-top:10px;"></div>
+            </div>
+
+            <div class="card">
+                <h3>المزامنة اللحظية (Firebase) والنسخ الاحتياطي</h3>
+                <div class="form-group">
+                    <label>رابط قاعدة بيانات Firebase Realtime Database</label>
+                    <input type="url" id="settingFirebaseUrl" placeholder="https://your-project-default-rtdb.firebaseio.com">
+                </div>
+                <div class="btn-group">
+                    <button class="btn btn-primary" onclick="connectFirebaseSync()">🔗 ربط ومزامنة</button>
+                    <button class="btn btn-outline" onclick="exportBackupJSON()">⬇️ تصدير نسخة احتياطية</button>
+                    <button class="btn btn-outline" onclick="document.getElementById('importBackupInput').click()">⬆️ استيراد نسخة</button>
+                    <input type="file" id="importBackupInput" accept=".json" style="display:none;" onchange="importBackupJSON(event)">
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <nav class="bottom-nav">
+        <button class="nav-btn active" onclick="switchTab('pos', this)">🛒 الكاشير</button>
+        <button class="nav-btn" onclick="switchTab('inventory', this)">📦 المخزن</button>
+        <button class="nav-btn" onclick="switchTab('invoices', this)">🧾 الفواتير</button>
+        <button class="nav-btn" onclick="switchTab('reports', this)">📊 الحسابات</button>
+        <button class="nav-btn admin-only" onclick="switchTab('admin', this)">⚙️ الإدارة</button>
+    </nav>
+
+    <div id="modalOverlay" class="modal-overlay hidden">
+        <div class="modal-box" id="modalContent"></div>
+    </div>
+
+    <div id="printArea" class="print-only"></div>
+
+    <script src="app-store.js"></script>
+    <script src="app-pos.js"></script>
+</body>
+</html>
