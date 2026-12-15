@@ -1,291 +1,448 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <meta name="theme-color" content="#1e293b">
-    <title>براند الوعد للملابس - نظام الإدارة المتكامل</title>
-    <link rel="manifest" href="manifest.json">
-    <link rel="stylesheet" href="style.css">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.0.4/tesseract.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0f172a">
+  <title>براند الوعد للملابس - نظام الإدارة المتكامل</title>
+  <link rel="manifest" href="manifest.json">
+  <style>
+    :root {
+      --primary: #0f172a;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --success: #16a34a;
+      --danger: #dc2626;
+      --warning: #d97706;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding-bottom: 75px; }
+    .app-header {
+      background: var(--primary); color: #fff; padding: 12px 16px;
+      display: flex; justify-content: space-between; align-items: center;
+      position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    }
+    .brand-info { display: flex; align-items: center; gap: 10px; }
+    .brand-logo { width: 42px; height: 42px; border-radius: 8px; object-fit: cover; background: #fff; display: none; }
+    .brand-info h1 { font-size: 16px; font-weight: 700; }
+    .brand-info small { font-size: 11px; color: #cbd5e1; display: block; }
+    .header-actions { display: flex; align-items: center; gap: 8px; }
+    .status-badge { font-size: 11px; padding: 3px 8px; border-radius: 12px; background: var(--success); color: #fff; }
+    .status-badge.offline { background: var(--danger); }
+    .role-btn { background: var(--warning); color: #fff; border: none; padding: 6px 10px; border-radius: 6px; font-size: 12px; font-weight: bold; cursor: pointer; }
+    
+    .tab-section { display: none; padding: 12px; max-width: 800px; margin: 0 auto; }
+    .tab-section.active { display: block; animation: fadeIn 0.2s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    
+    .card { background: var(--card); border-radius: 12px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); border: 1px solid var(--border); }
+    .card-title { font-size: 15px; font-weight: 700; margin-bottom: 10px; color: var(--primary); display: flex; justify-content: space-between; align-items: center; }
+    
+    input, select, textarea {
+      width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px;
+      font-size: 14px; margin-bottom: 8px; background: #fff; color: var(--text);
+    }
+    input:focus, select:focus { outline: none; border-color: var(--accent); }
+    
+    .row { display: flex; gap: 8px; }
+    .row > * { flex: 1; }
+    
+    .btn {
+      padding: 10px 14px; border: none; border-radius: 8px; font-size: 13px;
+      font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-warning { background: var(--warning); color: #fff; }
+    .btn-dark { background: var(--primary); color: #fff; }
+    .btn-sm { padding: 5px 8px; font-size: 12px; }
+    .btn-block { width: 100%; }
+    
+    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+    th, td { padding: 8px 6px; text-align: right; border-bottom: 1px solid var(--border); }
+    th { background: #f8fafc; font-weight: 700; color: var(--muted); }
+    
+    .search-results {
+      background: #fff; border: 1px solid var(--accent); border-radius: 8px;
+      max-height: 200px; overflow-y: auto; margin-bottom: 10px; display: none;
+    }
+    .search-item { padding: 10px; border-bottom: 1px solid var(--border); cursor: pointer; display: flex; justify-content: space-between; }
+    .search-item:hover { background: #eff6ff; }
+    
+    .low-stock { background: #fef2f2; color: var(--danger); font-weight: bold; }
+    
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; background: #fff;
+      display: flex; border-top: 1px solid var(--border); z-index: 100;
+      box-shadow: 0 -2px 10px rgba(0,0,0,0.06);
+    }
+    .nav-item {
+      flex: 1; padding: 8px 4px; text-align: center; border: none; background: none;
+      color: var(--muted); font-size: 11px; font-weight: 600; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+    }
+    .nav-item.active { color: var(--accent); background: #eff6ff; }
+    .nav-icon { font-size: 18px; }
+    
+    .modal {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6);
+      z-index: 200; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal.active { display: flex; }
+    .modal-content {
+      background: #fff; border-radius: 12px; width: 100%; max-width: 500px;
+      max-height: 90vh; overflow-y: auto; padding: 16px;
+    }
+    .badge { padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: bold; }
+    .badge-green { background: #dcfce7; color: #166534; }
+    .badge-red { background: #fee2e2; color: #991b1b; }
+    .badge-blue { background: #dbeafe; color: #1e40af; }
+    .badge-yellow { background: #fef3c7; color: #92400e; }
+
+    #printArea { display: none; }
+    @media print {
+      body * { visibility: hidden; }
+      #printArea, #printArea * { visibility: visible; }
+      #printArea { display: block; position: absolute; left: 0; top: 0; width: 100%; }
+    }
+  </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode"></script>
 </head>
 <body>
-    <header class="app-header">
-        <div class="brand-info">
-            <img id="appLogo" src="" alt="Logo" class="brand-logo hidden">
-            <div>
-                <h1 id="storeNameDisplay">براند الوعد للملابس</h1>
-                <small id="storeAddressDisplay">القناطر الخيرية - شلقان - شارع وسط البلد</small>
-            </div>
+
+  <header class="app-header">
+    <div class="brand-info">
+      <img id="headerLogo" class="brand-logo" src="" alt="Logo">
+      <div>
+        <h1 id="headerStoreName">براند الوعد للملابس</h1>
+        <small id="headerStoreAddress">القناطر الخيرية - شلقان - شارع وسط البلد</small>
+      </div>
+    </div>
+    <div class="header-actions">
+      <span id="netStatus" class="status-badge">متصل</span>
+      <button id="roleToggleBtn" class="role-btn" onclick="toggleAdminMode()">دخول مدير</button>
+    </div>
+  </header>
+
+  <!-- 1. قسم الكاشير والبيع -->
+  <section id="tab-pos" class="tab-section active">
+    <div class="card">
+      <div class="card-title">
+        <span>🛒 شاشة الكاشير والبيع</span>
+        <div>
+          <button class="btn btn-dark btn-sm" onclick="startScanner('pos')">📷 باركود</button>
+          <button class="btn btn-warning btn-sm" onclick="openExchangeModal()">🔄 استبدال</button>
         </div>
-        <div class="header-actions">
-            <span id="syncStatus" class="status-badge offline">أوفلاين</span>
-            <button id="roleToggleBtn" class="btn btn-sm btn-warning" onclick="openRoleModal()">وضع البائع</button>
+      </div>
+      <input type="text" id="posSearch" placeholder="ابحث بالكود أو اسم الصنف..." oninput="searchPosItems(this.value)">
+      <div id="posSearchResults" class="search-results"></div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>الصنف</th>
+            <th>الكمية</th>
+            <th>السعر</th>
+            <th>الإجمالي</th>
+            <th>حذف</th>
+          </tr>
+        </thead>
+        <tbody id="cartBody"></tbody>
+      </table>
+
+      <div style="margin-top:12px; border-top:1px solid var(--border); padding-top:10px;">
+        <div class="row">
+          <div>
+            <label style="font-size:12px;">نوع العملية</label>
+            <select id="saleType">
+              <option value="sale">بيع مباشر</option>
+              <option value="deposit">حجز بعربون</option>
+              <option value="online">أوردر أونلاين (شحن)</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:12px;">طريقة الدفع</label>
+            <select id="paymentMethod">
+              <option value="cash">كاش (الدرج)</option>
+              <option value="wallet">فودافون كاش / انستاباي</option>
+              <option value="visa">فيزا</option>
+              <option value="credit">آجل (على الحساب)</option>
+            </select>
+          </div>
         </div>
-    </header>
+        <div class="row">
+          <div>
+            <label style="font-size:12px;">الخصم (ج.م)</label>
+            <input type="number" id="saleDiscount" value="0" min="0" oninput="renderCart()">
+          </div>
+          <div>
+            <label style="font-size:12px;">المدفوع / العربون</label>
+            <input type="number" id="salePaid" placeholder="تلقائي بالكامل">
+          </div>
+        </div>
+        <div class="row">
+          <input type="text" id="customerName" placeholder="اسم العميل (اختياري)">
+          <input type="tel" id="customerPhone" placeholder="واتساب العميل (01xxxxxxxxx)">
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin:10px 0; font-size:16px; font-weight:bold;">
+          <span>الصافي المطلوب:</span>
+          <span id="cartTotal" style="color:var(--accent);">0.00 ج.م</span>
+        </div>
+        <div class="row">
+          <button class="btn btn-success" onclick="completeSale(false)">✅ حفظ الفاتورة</button>
+          <button class="btn btn-primary" onclick="completeSale(true)">🖨️ حفظ وطباعة</button>
+        </div>
+      </div>
+    </div>
+  </section>
 
-    <main id="appContainer">
-        <section id="tab-pos" class="tab-content active">
-            <div class="card">
-                <div class="search-bar-group">
-                    <input type="text" id="posSearchInput" placeholder="ابحث بالكود أو اسم الصنف..." oninput="searchPOSItems()">
-                    <button class="btn btn-primary" onclick="startBarcodeScanner('pos')">📷 باركود</button>
-                </div>
-                <div id="posSearchResults" class="search-dropdown hidden"></div>
-            </div>
+  <!-- 2. قسم المخزن والوارد والفاتورة الذكية -->
+  <section id="tab-inventory" class="tab-section">
+    <div class="card">
+      <div class="card-title">
+        <span>📦 إدارة المخزن والوارد</span>
+        <div>
+          <button class="btn btn-warning btn-sm" onclick="openOcrModal()">🤖 الفاتورة الذكية</button>
+          <button class="btn btn-primary btn-sm" onclick="openAddItemModal()">➕ إضافة صنف</button>
+        </div>
+      </div>
+      <div class="row">
+        <input type="text" id="invSearch" placeholder="بحث في المخزن بالكود أو الاسم أو اللون..." oninput="renderInventory()">
+        <button class="btn btn-dark btn-sm" style="flex:0 0 auto; height:40px;" onclick="openCycleCountModal()">📋 جرد سريع</button>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>الكود</th>
+              <th>الصنف (مقاس/لون)</th>
+              <th>الكمية</th>
+              <th>سعر البيع</th>
+              <th>إجراءات</th>
+            </tr>
+          </thead>
+          <tbody id="inventoryBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
 
-            <div class="card">
-                <div class="card-header">
-                    <h3>سلة المبيعات</h3>
-                    <button class="btn btn-sm btn-outline" onclick="openFreeExchangeModal()">🔄 استبدال بدون فاتورة</button>
-                </div>
-                <div class="table-responsive">
-                    <table class="data-table">
-                        <thead>
-                            <tr>
-                                <th>الصنف (مقاس/لون)</th>
-                                <th>الكمية</th>
-                                <th>السعر</th>
-                                <th>الإجمالي</th>
-                                <th>حذف</th>
-                            </tr>
-                        </thead>
-                        <tbody id="posCartBody"></tbody>
-                    </table>
-                </div>
+  <!-- 3. قسم الفواتير والأونلاين (تحكم كامل) -->
+  <section id="tab-invoices" class="tab-section">
+    <div class="card">
+      <div class="card-title">
+        <span>🧾 سجل الفواتير والأونلاين</span>
+        <select id="invoiceFilter" style="width:auto; margin:0;" onchange="renderInvoices()">
+          <option value="all">الكل</option>
+          <option value="sale">مبيعات</option>
+          <option value="deposit">حجوزات وعربون</option>
+          <option value="online">أونلاين وشحن</option>
+          <option value="purchase">مشتريات ووارد</option>
+        </select>
+      </div>
+      <input type="text" id="invHistorySearch" placeholder="بحث برقم الفاتورة أو اسم العميل..." oninput="renderInvoices()">
+      <div id="invoicesList"></div>
+    </div>
+  </section>
 
-                <div class="pos-summary">
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label>نوع العملية</label>
-                            <select id="saleType" onchange="toggleSaleTypeFields()">
-                                <option value="sale">بيع مباشر</option>
-                                <option value="layaway">حجز بعربون</option>
-                                <option value="online">أوردر أونلاين / شحن</option>
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <label>طريقة الدفع</label>
-                            <select id="paymentMethod">
-                                <option value="cash">كاش (درج)</option>
-                                <option value="vodafone">فودافون كاش / انستاباي</option>
-                                <option value="visa">فيزا</option>
-                                <option value="credit">آجل (على الحساب)</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label>الخصم (ج.م)</label>
-                            <input type="number" id="posDiscount" value="0" min="0" oninput="calculatePOSTotals()">
-                        </div>
-                        <div class="form-group" id="depositGroup" style="display:none;">
-                            <label>المبلغ المدفوع / العربون</label>
-                            <input type="number" id="posPaidAmount" value="0" min="0" oninput="calculatePOSTotals()">
-                        </div>
-                    </div>
-
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label>اسم العميل (اختياري)</label>
-                            <input type="text" id="posCustomerName" placeholder="عميل نقدي">
-                        </div>
-                        <div class="form-group">
-                            <label>رقم الواتساب</label>
-                            <input type="tel" id="posCustomerPhone" placeholder="010xxxxxxxx">
-                        </div>
-                    </div>
-
-                    <div id="onlineFields" style="display:none;" class="form-row">
-                        <div class="form-group">
-                            <label>عنوان الشحن</label>
-                            <input type="text" id="onlineAddress" placeholder="العنوان بالتفصيل">
-                        </div>
-                        <div class="form-group">
-                            <label>شركة الشحن / المندوب</label>
-                            <input type="text" id="shippingCompany" placeholder="اسم الشركة">
-                        </div>
-                    </div>
-
-                    <div class="totals-box">
-                        <div>الإجمالي النهائي: <strong id="posGrandTotal">0.00</strong> ج.م</div>
-                        <div id="posRemainingBox" style="display:none;">المتبقي: <strong id="posRemaining">0.00</strong> ج.م</div>
-                    </div>
-
-                    <div class="action-buttons-grid">
-                        <button class="btn btn-success btn-lg" onclick="completeSale(false)">✅ حفظ الفاتورة</button>
-                        <button class="btn btn-primary btn-lg" onclick="completeSale(true)">🖨️ حفظ وطباعة ريسيت</button>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <section id="tab-inventory" class="tab-content">
-            <div class="card">
-                <div class="card-header">
-                    <h3>إدارة المخزن والوارد</h3>
-                    <div class="btn-group">
-                        <button class="btn btn-smart" onclick="openSmartOCRModal()">✨ الفاتورة الذكية (كاميرا/صور/PDF)</button>
-                        <button class="btn btn-primary" onclick="openAddItemModal()">➕ إضافة صنف</button>
-                        <button class="btn btn-outline" onclick="openCycleCountModal()">📋 جرد سريع</button>
-                    </div>
-                </div>
-                <div class="search-bar-group">
-                    <input type="text" id="invSearchInput" placeholder="بحث في المخزن بالكود أو الاسم أو اللون..." oninput="renderInventory()">
-                    <select id="invFilterStock" onchange="renderInventory()">
-                        <option value="all">كل الأصناف</option>
-                        <option value="low">نواقص المخزن فقط</option>
-                    </select>
-                </div>
-                <div class="table-responsive">
-                    <table class="data-table">
-                        <thead>
-                            <tr>
-                                <th>الكود</th>
-                                <th>الصنف (مقاس/لون)</th>
-                                <th>الكمية</th>
-                                <th class="admin-only">التكلفة</th>
-                                <th>سعر البيع</th>
-                                <th>إجراءات</th>
-                            </tr>
-                        </thead>
-                        <tbody id="inventoryTableBody"></tbody>
-                    </table>
-                </div>
-            </div>
-        </section>
-
-        <section id="tab-invoices" class="tab-content">
-            <div class="card">
-                <div class="sub-tabs">
-                    <button class="sub-tab active" onclick="switchInvoiceSubTab('sales', this)">فواتير المبيعات</button>
-                    <button class="sub-tab" onclick="switchInvoiceSubTab('purchases', this)">فواتير المشتريات</button>
-                    <button class="sub-tab" onclick="switchInvoiceSubTab('layaway', this)">الحجوزات والعربون</button>
-                    <button class="sub-tab" onclick="switchInvoiceSubTab('online', this)">أوردرات الأونلاين</button>
-                </div>
-                <input type="text" id="invoiceSearchInput" placeholder="بحث برقم الفاتورة أو اسم العميل/المورد..." oninput="renderInvoicesList()" style="margin-bottom:10px;">
-                <div id="invoicesListContainer"></div>
-            </div>
-        </section>
-
-        <section id="tab-reports" class="tab-content">
-            <div class="card">
-                <h3>تقفيل الوردية والمصاريف اليومية</h3>
-                <div class="stats-grid" id="shiftStatsGrid"></div>
-                <div class="form-row" style="margin-top:15px;">
-                    <input type="text" id="expenseDesc" placeholder="بند المصروف (كهرباء، شحن، أكياس...)">
-                    <input type="number" id="expenseAmount" placeholder="المبلغ">
-                    <button class="btn btn-danger" onclick="addDailyExpense()">خصم مصروف</button>
-                </div>
-                <div id="expensesList" style="margin-top:10px;"></div>
-            </div>
-
-            <div class="card admin-only">
-                <h3>تقارير الذكاء التجاري والعمولات</h3>
-                <div class="sub-tabs">
-                    <button class="sub-tab active" onclick="renderBusinessReport('bestsellers')">🔥 الأكثر مبيعاً</button>
-                    <button class="sub-tab" onclick="renderBusinessReport('slow')">❄️ الأصناف الراكدة</button>
-                    <button class="sub-tab" onclick="renderBusinessReport('commissions')">💰 عمولات البائعين</button>
-                    <button class="sub-tab" onclick="renderBusinessReport('logs')">🛡️ سجل المراقبة السري</button>
-                </div>
-                <div id="businessReportContainer" style="margin-top:10px;"></div>
-            </div>
-        </section>
-
-        <section id="tab-admin" class="tab-content admin-only">
-            <div class="card">
-                <h3>إعدادات المحل واللوجو والتسعير</h3>
-                <div class="form-group">
-                    <label>رفع لوجو المحل الخاص بك</label>
-                    <input type="file" id="logoUploadInput" accept="image/*" onchange="handleLogoUpload(event)">
-                </div>
-                <div class="form-row">
-                    <div class="form-group">
-                        <label>اسم المحل</label>
-                        <input type="text" id="settingStoreName">
-                    </div>
-                    <div class="form-group">
-                        <label>العنوان</label>
-                        <input type="text" id="settingStoreAddress">
-                    </div>
-                </div>
-                <div class="form-row">
-                    <div class="form-group">
-                        <label>نسبة الربح السرية الافتراضية (%)</label>
-                        <input type="number" id="settingProfitMargin" value="50">
-                    </div>
-                    <div class="form-group">
-                        <label>حد تنبيه النواقص</label>
-                        <input type="number" id="settingLowStock" value="3">
-                    </div>
-                </div>
-                <div class="form-row">
-                    <div class="form-group">
-                        <label>الرقم السري للمدير</label>
-                        <input type="password" id="settingAdminPin" value="1234">
-                    </div>
-                    <div class="form-group">
-                        <label>مقاس طابعة الريسيت</label>
-                        <select id="settingPrinterSize">
-                            <option value="80mm">80mm</option>
-                            <option value="58mm">58mm</option>
-                        </select>
-                    </div>
-                </div>
-                <button class="btn btn-primary" onclick="saveGeneralSettings()">💾 حفظ الإعدادات</button>
-            </div>
-
-            <div class="card">
-                <h3>صلاحيات وعمولات البائعين</h3>
-                <div class="form-row">
-                    <input type="text" id="newSellerName" placeholder="اسم البائع">
-                    <input type="number" id="newSellerCommission" placeholder="نسبة العمولة %">
-                    <button class="btn btn-success" onclick="addSeller()">إضافة بائع</button>
-                </div>
-                <div class="permissions-box" style="margin-top:10px;">
-                    <label><input type="checkbox" id="permDiscount"> السماح للبائع بعمل خصومات</label>
-                    <label><input type="checkbox" id="permReturn"> السماح للبائع بعمل مرتجعات</label>
-                    <label><input type="checkbox" id="permViewStock"> السماح للبائع برؤية كميات المخزن</label>
-                </div>
-                <button class="btn btn-outline btn-sm" onclick="saveSellerPermissions()" style="margin-top:8px;">تحديث الصلاحيات</button>
-                <div id="sellersList" style="margin-top:10px;"></div>
-            </div>
-
-            <div class="card">
-                <h3>المزامنة اللحظية (Firebase) والنسخ الاحتياطي</h3>
-                <div class="form-group">
-                    <label>رابط قاعدة بيانات Firebase Realtime Database</label>
-                    <input type="url" id="settingFirebaseUrl" placeholder="https://your-project-default-rtdb.firebaseio.com">
-                </div>
-                <div class="btn-group">
-                    <button class="btn btn-primary" onclick="connectFirebaseSync()">🔗 ربط ومزامنة</button>
-                    <button class="btn btn-outline" onclick="exportBackupJSON()">⬇️ تصدير نسخة احتياطية</button>
-                    <button class="btn btn-outline" onclick="document.getElementById('importBackupInput').click()">⬆️ استيراد نسخة</button>
-                    <input type="file" id="importBackupInput" accept=".json" style="display:none;" onchange="importBackupJSON(event)">
-                </div>
-            </div>
-        </section>
-    </main>
-
-    <nav class="bottom-nav">
-        <button class="nav-btn active" onclick="switchTab('pos', this)">🛒 الكاشير</button>
-        <button class="nav-btn" onclick="switchTab('inventory', this)">📦 المخزن</button>
-        <button class="nav-btn" onclick="switchTab('invoices', this)">🧾 الفواتير</button>
-        <button class="nav-btn" onclick="switchTab('reports', this)">📊 الحسابات</button>
-        <button class="nav-btn admin-only" onclick="switchTab('admin', this)">⚙️ الإدارة</button>
-    </nav>
-
-    <div id="modalOverlay" class="modal-overlay hidden">
-        <div class="modal-box" id="modalContent"></div>
+  <!-- 4. قسم الوردية والتقارير -->
+  <section id="tab-reports" class="tab-section">
+    <div class="card">
+      <div class="card-title"><span>💰 تقفيل الوردية والمصاريف اليومية</span></div>
+      <div class="row">
+        <input type="text" id="expenseTitle" placeholder="بند المصروف (شحن، كهرباء، أكياس...)">
+        <input type="number" id="expenseAmount" placeholder="المبلغ">
+        <button class="btn btn-danger" style="flex:0 0 auto; height:40px;" onclick="addExpense()">تسجيل</button>
+      </div>
+      <div id="shiftSummary" style="background:#f8fafc; padding:10px; border-radius:8px; margin-top:8px; font-size:13px; line-height:1.8;"></div>
     </div>
 
-    <div id="printArea" class="print-only"></div>
+    <div class="card">
+      <div class="card-title"><span>📊 تقارير الذكاء التجاري والعمولات</span></div>
+      <div class="row" style="margin-bottom:8px;">
+        <button class="btn btn-primary btn-sm" onclick="showReport('bestsellers')">🔥 الأكثر مبيعاً</button>
+        <button class="btn btn-warning btn-sm" onclick="showReport('slow')">🧊 الأصناف الراكدة</button>
+        <button class="btn btn-dark btn-sm admin-only" onclick="showReport('logs')">🕵️ سجل المراقبة</button>
+      </div>
+      <div id="reportOutput" style="font-size:13px;"></div>
+    </div>
+  </section>
 
-    <script src="app-store.js"></script>
-    <script src="app-pos.js"></script>
+  <!-- 5. قسم الإدارة والإعدادات -->
+  <section id="tab-admin" class="tab-section">
+    <div class="card">
+      <div class="card-title"><span>⚙️ إعدادات المحل واللوجو والتسعير</span></div>
+      <label style="font-size:12px;">رفع لوجو المحل الخاص بك:</label>
+      <input type="file" accept="image/*" onchange="uploadLogo(event)">
+      <input type="text" id="setStoreName" placeholder="اسم المحل">
+      <input type="text" id="setStoreAddress" placeholder="عنوان المحل">
+      <div class="row">
+        <div>
+          <label style="font-size:12px;">نسبة الربح السرية (%)</label>
+          <input type="number" id="setMarkup" value="50">
+        </div>
+        <div>
+          <label style="font-size:12px;">حد تنبيه النواقص</label>
+          <input type="number" id="setLowStock" value="3">
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label style="font-size:12px;">الرقم السري للمدير</label>
+          <input type="password" id="setAdminPin" placeholder="الافتراضي 1234">
+        </div>
+        <div>
+          <label style="font-size:12px;">مقاس طابعة الريسيت</label>
+          <select id="setPrinterWidth">
+            <option value="80mm">80mm</option>
+            <option value="58mm">58mm</option>
+          </select>
+        </div>
+      </div>
+      <button class="btn btn-primary btn-block" onclick="saveSettings()">💾 حفظ الإعدادات</button>
+    </div>
+
+    <div class="card admin-only">
+      <div class="card-title"><span>👥 صلاحيات وعمولات البائعين</span></div>
+      <div class="row">
+        <input type="text" id="sellerName" placeholder="اسم البائع">
+        <input type="number" id="sellerComm" placeholder="نسبة العمولة %">
+        <button class="btn btn-success" style="flex:0 0 auto; height:40px;" onclick="addSeller()">إضافة</button>
+      </div>
+      <div id="sellersList" style="margin:8px 0; font-size:13px;"></div>
+      <label style="display:flex; align-items:center; gap:8px; font-size:13px; margin:6px 0;">
+        <input type="checkbox" id="permDiscount" style="width:auto; margin:0;"> السماح للبائع بعمل خصومات
+      </label>
+      <label style="display:flex; align-items:center; gap:8px; font-size:13px; margin:6px 0;">
+        <input type="checkbox" id="permReturn" style="width:auto; margin:0;"> السماح للبائع بعمل مرتجع/استبدال
+      </label>
+      <button class="btn btn-dark btn-sm" onclick="savePermissions()">حفظ الصلاحيات</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>☁️ المزامنة اللحظية (Firebase) والنسخ الاحتياطي</span></div>
+      <input type="url" id="firebaseUrl" placeholder="رابط قاعدة بيانات Firebase Realtime Database">
+      <div class="row">
+        <button class="btn btn-primary" onclick="connectFirebase()">🔗 ربط ومزامنة</button>
+        <button class="btn btn-dark" onclick="exportBackup()">📥 تصدير نسخة</button>
+        <button class="btn btn-warning" onclick="document.getElementById('importFile').click()">📤 استيراد</button>
+        <input type="file" id="importFile" accept=".json" style="display:none;" onchange="importBackup(event)">
+      </div>
+    </div>
+  </section>
+
+  <!-- شريط التنقل السفلي -->
+  <nav class="bottom-nav">
+    <button class="nav-item active" onclick="switchTab('pos', this)"><span class="nav-icon">🛒</span>الكاشير</button>
+    <button class="nav-item" onclick="switchTab('inventory', this)"><span class="nav-icon">📦</span>المخزن</button>
+    <button class="nav-item" onclick="switchTab('invoices', this)"><span class="nav-icon">🧾</span>الفواتير</button>
+    <button class="nav-item" onclick="switchTab('reports', this)"><span class="nav-icon">📊</span>التقارير</button>
+    <button class="nav-item" onclick="switchTab('admin', this)"><span class="nav-icon">⚙️</span>الإدارة</button>
+  </nav>
+
+  <!-- نافذة إضافة/تعديل صنف -->
+  <div id="itemModal" class="modal">
+    <div class="modal-content">
+      <div class="card-title"><span id="itemModalTitle">إضافة صنف للمخزن</span><button class="btn btn-danger btn-sm" onclick="closeModal('itemModal')">✖</button></div>
+      <input type="hidden" id="editItemId">
+      <input type="text" id="itemCode" placeholder="كود الصنف (اتركه فارغاً للتوليد التلقائي)">
+      <input type="text" id="itemName" placeholder="اسم الموديل / الصنف">
+      <div class="row">
+        <input type="text" id="itemSize" placeholder="المقاس (L, XL, 32...)">
+        <input type="text" id="itemColor" placeholder="اللون (أسود، أبيض...)">
+      </div>
+      <div class="row">
+        <input type="number" id="itemQty" placeholder="الكمية">
+        <input type="number" id="itemCost" placeholder="سعر التكلفة (الشراء)" oninput="calcAutoSellPrice()">
+      </div>
+      <input type="number" id="itemPrice" placeholder="سعر البيع للجمهور">
+      <button class="btn btn-success btn-block" onclick="saveItem()">💾 حفظ الصنف</button>
+    </div>
+  </div>
+
+  <!-- نافذة الفاتورة الذكية OCR -->
+  <div id="ocrModal" class="modal">
+    <div class="modal-content">
+      <div class="card-title"><span>🤖 قارئ الفواتير الذكية (كاميرا / صور / PDF)</span><button class="btn btn-danger btn-sm" onclick="closeModal('ocrModal')">✖</button></div>
+      <p style="font-size:12px; color:var(--muted); margin-bottom:8px;">ارفع صورة الفاتورة أو ملف PDF أو صورها بالكاميرا مباشرة، وراجع الجدول قبل الحفظ:</p>
+      <input type="file" id="ocrFileInput" accept="image/*,.pdf" capture="environment" onchange="processSmartInvoice(event)">
+      <div id="ocrStatus" style="font-size:13px; font-weight:bold; color:var(--accent); margin:6px 0;"></div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead><tr><th>الكود</th><th>الصنف</th><th>الكمية</th><th>التكلفة</th><th>حذف</th></tr></thead>
+          <tbody id="ocrTableBody"></tbody>
+        </table>
+      </div>
+      <div class="row" style="margin-top:10px;">
+        <button class="btn btn-dark btn-sm" onclick="addOcrRow()">➕ إضافة سطر</button>
+        <button class="btn btn-success" onclick="commitOcrInvoice()">✅ اعتماد وإضافة للمخزن</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة تعديل فاتورة مفتوح (للمدير) -->
+  <div id="editInvoiceModal" class="modal">
+    <div class="modal-content">
+      <div class="card-title"><span>✏️ تعديل الفاتورة (تحكم مفتوح)</span><button class="btn btn-danger btn-sm" onclick="closeModal('editInvoiceModal')">✖</button></div>
+      <input type="hidden" id="editInvId">
+      <div id="editInvItemsList"></div>
+      <div style="margin-top:10px; border-top:1px solid var(--border); padding-top:8px;">
+        <input type="text" id="addToInvSearch" placeholder="إضافة صنف جديد للفاتورة (بحث بالكود أو الاسم)..." oninput="searchAddToInvoice(this.value)">
+        <div id="addToInvResults" class="search-results"></div>
+      </div>
+      <div class="row" style="margin-top:10px;">
+        <button class="btn btn-success" onclick="saveEditedInvoice()">💾 حفظ التعديلات</button>
+        <button class="btn btn-danger" onclick="deleteEntireInvoice()">🗑️ إلغاء الفاتورة بالكامل</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة الاستبدال والمرتجع -->
+  <div id="exchangeModal" class="modal">
+    <div class="modal-content">
+      <div class="card-title"><span>🔄 استبدال أو مرتجع سريع</span><button class="btn btn-danger btn-sm" onclick="closeModal('exchangeModal')">✖</button></div>
+      <label style="font-size:12px;">1. القطعة الراجعة من العميل (تضاف للمخزن):</label>
+      <select id="returnItemSelect"></select>
+      <label style="font-size:12px;">2. القطعة البديلة للعميل (اتركها فارغة لو مرتجع نقدي فقط):</label>
+      <select id="newItemSelect"><option value="">-- مرتجع نقدي بدون بديل --</option></select>
+      <button class="btn btn-warning btn-block" onclick="processExchange()">✅ تنفيذ الاستبدال / المرتجع</button>
+    </div>
+  </div>
+
+  <!-- نافذة الكاميرا للباركود -->
+  <div id="scannerModal" class="modal">
+    <div class="modal-content">
+      <div class="card-title"><span>📷 مسح الباركود بالكاميرا</span><button class="btn btn-danger btn-sm" onclick="stopScanner()">✖</button></div>
+      <div id="reader" style="width:100%;"></div>
+    </div>
+  </div>
+
+  <!-- منطقة الطباعة المخفية -->
+  <div id="printArea"></div>
+
+  <script src="app-store.js"></script>
+  <script src="app-pos.js"></script>
+  <script>
+    function switchTab(tabId, btn) {
+      document.querySelectorAll('.tab-section').forEach(s => s.classList.remove('active'));
+      document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+      const target = document.getElementById('tab-' + tabId);
+      if (target) target.classList.add('active');
+      if (btn) btn.classList.add('active');
+      if (tabId === 'inventory' && typeof renderInventory === 'function') renderInventory();
+      if (tabId === 'invoices' && typeof renderInvoices === 'function') renderInvoices();
+      if (tabId === 'reports' && typeof renderShiftSummary === 'function') renderShiftSummary();
+    }
+    window.addEventListener('online', () => { document.getElementById('netStatus').textContent = 'متصل'; document.getElementById('netStatus').classList.remove('offline'); });
+    window.addEventListener('offline', () => { document.getElementById('netStatus').textContent = 'أوفلاين'; document.getElementById('netStatus').classList.add('offline'); });
+  </script>
 </body>
 </html>
