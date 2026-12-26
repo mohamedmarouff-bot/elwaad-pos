@@ -2553,7 +2553,7 @@ const _home=home;home=function(){_home();const h=$('sec-home');if(!h||!currentUs
 renderAll();
 })();
 </script>
-<script>(function(){const _h=home;home=function(){_h();const h=document.getElementById('sec-home');if(h&&!h.querySelector('.ver'))h.insertAdjacentHTML('beforeend','<p class="ver" style="text-align:center"><span style="background:#fffd;color:#111;border-radius:8px;padding:3px 10px">نسخة 12</span></p>');};renderAll();})();</script>
+<script>(function(){const _h=home;home=function(){_h();const h=document.getElementById('sec-home');if(h&&!h.querySelector('.ver'))h.insertAdjacentHTML('beforeend','<p class="ver" style="text-align:center"><span style="background:#fffd;color:#111;border-radius:8px;padding:3px 10px">نسخة 13</span></p>');};renderAll();})();</script>
 <script>
 (function(){
 const K={};window.K=K;const f=n=>(+n||0).toFixed(2),S=(a,g)=>a.reduce((t,x)=>t+(+g(x)||0),0),day=()=>new Date().toLocaleDateString('ar-EG'),iso=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
@@ -2661,6 +2661,31 @@ $('iq-s').onclick=()=>{const name=$('iq-n').value.trim();if(!name)return alert('
 let done=false;const _c=commitSaleInvoice;commitSaleInvoice=function(){done=true;try{_c();}finally{done=false;sizes();}};
 const _r=renderAll;renderAll=function(){const c=(db.customers[$('pos-customer').value]||{}).name,id=(db.inventory[sel.value]||{}).id,keep=['pos-type','pos-paid','pos-discount','pos-qty'].map(k=>[k,$(k)&&$(k).value]);
  _r();if(done||!currentUser)return;const i=db.customers.findIndex(x=>x.name===c);if(c&&i>=0)$('pos-customer').value=i;const j=db.inventory.findIndex(x=>x.id===id);if(id!==undefined&&j>=0)sel.value=j;keep.forEach(([k,v])=>{if($(k)&&v)$(k).value=v;});sizes();};
+})();
+</script>
+<script>
+(function(){
+const parts=v=>[...new Set(normalizeDigits(String(v||'')).split(/[\/,،]/).map(x=>x.trim()).filter(Boolean))];
+/* المخزون يتوزع على المقاسات بالتساوي، والباقي للأولى */
+function split(it){const p=parts(it.size),total=+it.qty;if(p.length<2||total<1)return false;
+ const each=Math.floor(total/p.length),q=p.map((_,i)=>each+(i<total%p.length?1:0));
+ if(!confirm(`${it.name}: تقسيم ${total} قطعة على المقاسات؟\n${p.map((s,i)=>`مقاس ${s}: ${q[i]}`).join('\n')}`))return false;
+ const base=Object.assign({},it);let reused=false;
+ p.forEach((s,i)=>{const sib=db.inventory.find(x=>x!==it&&x.name===base.name&&x.code===base.code&&(x.color||'')===(base.color||'')&&x.size===s);
+  if(sib){sib.qty+=q[i];sib.cost=base.cost;sib.price=base.price;}else if(!reused){it.size=s;it.qty=q[i];reused=true;}else db.inventory.push(Object.assign({},base,{id:Date.now()+i,size:s,qty:q[i],barcode:''}));});
+ if(!reused)db.inventory.splice(db.inventory.indexOf(it),1);logAudit('تقسيم مقاسات',base.name+' '+base.size);return true;}
+function splitAll(){let n=0;db.inventory.slice().forEach(it=>{if(split(it))n++;});if(n){saveDB();renderAll();}return n;}
+['saveItem','savePurchaseInvoice'].forEach(fn=>{const o=window[fn];window[fn]=function(){const before=JSON.stringify(db.inventory.map(i=>[i.id,i.qty]));o.apply(this,arguments);if(before!==JSON.stringify(db.inventory.map(i=>[i.id,i.qty])))splitAll();};});
+/* الكاشير: زر تقسيم + مقاس يدوي */
+$('vz').insertAdjacentHTML('afterend','<div><button type="button" class="btn btn-info" id="sp" style="display:none">✂️ قسّم هذا الصنف إلى مقاسات</button><input id="ms-hand" placeholder="أو اكتب المقاس بإيدك (اختياري)" style="width:100%;padding:10px;margin:6px 0"></div>');
+const vis=()=>{const it=db.inventory[$('pos-item').value];$('sp').style.display=it&&parts(it.size).length>1&&it.qty>0&&currentUser&&currentUser.role==='admin'?'block':'none';};
+new MutationObserver(vis).observe($('vz'),{childList:true});
+$('sp').onclick=()=>{const it=db.inventory[$('pos-item').value];if(it&&split(it)){saveDB();renderAll();$('pos-search').value=it.name;searchPosItem();vis();}};
+const _add=addToCart;addToCart=function(){const size=$('ms-hand').value.trim(),it=db.inventory[$('pos-item').value];
+ if(size&&it){const j=db.inventory.findIndex(x=>x.name===it.name&&x.code===it.code&&(x.color||'')===(it.color||'')&&x.size===normalizeDigits(size));if(j>=0){if(![...$('pos-item').options].some(o=>o.value==j)){$('pos-search').value='';searchPosItem();}$('pos-item').value=j;$('pos-item').dispatchEvent(new Event('change'));$('ms-hand').value='';return _add();}}
+ const old=new Map(posCart.map(c=>[c,c.qty]));_add();if(!size)return;
+ const line=posCart.find(c=>c.qty!==old.get(c));if(!line)return;const q=line.qty-(old.get(line)||0),copy=Object.assign({},line,{name:line.name+' (مقاس '+size+')',qty:q,total:q*line.price});
+ line.qty-=q;line.total=line.qty*line.price;if(!line.qty)posCart.splice(posCart.indexOf(line),1);posCart.push(copy);$('ms-hand').value='';renderPosCart();};
 })();
 </script>
 </body>
