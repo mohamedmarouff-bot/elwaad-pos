@@ -2459,9 +2459,9 @@ const _home=home;home=function(){_home();const h=$('sec-home');if(!h||!currentUs
 <script>
 (function(){
 const b=document.createElement('button');b.type='button';b.className='btn btn-info';b.textContent='➕ عميل جديد';$('pos-customer').after(b);
-b.onclick=()=>panel('عميل جديد','<input id="nc-n" placeholder="الاسم *" style="width:100%"><input id="nc-p" type="tel" placeholder="رقم التليفون" style="width:100%"><input id="nc-a" placeholder="العنوان" style="width:100%"><select id="nc-r" style="width:100%"><option>عادي</option><option>عميل جيد</option><option>متأخر في السداد</option></select><input id="nc-o" placeholder="ملاحظات" style="width:100%"><button class="btn btn-primary" onclick="saveNewCustomer()">حفظ واختيار</button>');
+b.onclick=()=>panel('عميل جديد','<input id="nc-n" placeholder="الاسم *" style="width:100%"><input id="nc-p" type="tel" placeholder="رقم التليفون" style="width:100%"><input id="nc-p2" type="tel" placeholder="رقم تليفون ثانٍ" style="width:100%"><input id="nc-a" placeholder="العنوان" style="width:100%"><select id="nc-r" style="width:100%"><option>عادي</option><option>عميل جيد</option><option>متأخر في السداد</option></select><input id="nc-o" placeholder="ملاحظات" style="width:100%"><button class="btn btn-primary" onclick="saveNewCustomer()">حفظ واختيار</button>');
 window.saveNewCustomer=()=>{const name=$('nc-n').value.trim();if(!name)return alert('أدخل اسم العميل');if(db.customers.some(c=>c.name===name))return alert('الاسم مسجل بالفعل، اختره من القائمة أو أضف ما يميزه');
-db.customers.push({name,phone:normalizeDigits($('nc-p').value.trim()),address:$('nc-a').value.trim(),rating:$('nc-r').value,notes:$('nc-o').value.trim(),debt:0,history:[]});saveDB();renderAll();$('pos-customer').value=db.customers.length-1;$('tm').style.display='none';};
+db.customers.push({name,phone:normalizeDigits($('nc-p').value.trim()),phone2:normalizeDigits($('nc-p2').value.trim()),address:$('nc-a').value.trim(),rating:$('nc-r').value,notes:$('nc-o').value.trim(),debt:0,history:[]});saveDB();renderAll();$('pos-customer').value=db.customers.length-1;$('tm').style.display='none';};
 nextSaleId=()=>db.sales.reduce((m,s)=>+s.id<1e6?Math.max(m,+s.id||0):m,0)+1;
 window.invExtra=(inv,short)=>{const c=db.customers.find(c=>c.name===inv.customer),f=n=>(+n||0).toFixed(2);return `<div style="margin:6px 0;font-weight:bold">${c&&c.phone?`<div>تليفون: ${E(c.phone)}</div>`:''}${c&&c.address?`<div>العنوان: ${E(c.address)}</div>`:''}${short?'':`<div>المدفوع: ${f(inv.paid)} ج.م</div><div>المتبقي: ${f(inv.remain)} ج.م</div>`}${c&&+c.debt>0?`<div>إجمالي المستحق على العميل: ${f(c.debt)} ج.م</div>`:''}</div>`;};
 renderAll();
@@ -2473,7 +2473,7 @@ html.th-photo body{background:var(--photo) center/cover fixed!important}html.th-
 <script>
 (function(){
 const Z={};window.Z=Z;const f=n=>(+n||0).toFixed(2),iso=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
-const PL={credit:'البيع الآجل',pay:'تسجيل دفعات العملاء',editCust:'ملفات العملاء وتعديلها',stock:'الجرد وتعديل المخزن',report:'تقرير المخزن',whats:'إرسال واتساب'};
+const PL={credit:'البيع الآجل',pay:'تسجيل دفعات العملاء',editCust:'ملفات العملاء وتعديلها',stock:'الجرد وتعديل المخزن',report:'تقرير المخزن',whats:'إرسال واتساب',markup:'تغيير نسبة زيادة الآجل'};
 const ok=k=>isA()||!!(currentUser&&((db.extraPerms||{})[currentUser.name]||{})[k]);
 const deny=()=>alert('ليس لديك صلاحية، راجع الأدمن');
 /* المظهر */
@@ -2488,8 +2488,8 @@ Z.bulk=()=>{if(!isA())return;let n=0;const bad=[];$('zb').value.split('\n').filt
 if(!p[0]||!(debt>=0)||p.length<3||db.customers.some(c=>c.name===p[0]))return bad.push(l);db.customers.push({name:p[0],phone:normalizeDigits(p[1]),debt,history:[{date:new Date().toLocaleDateString('ar-EG'),desc:'رصيد سابق قبل البرنامج',amount:`+${debt} ج.م`}]});n++;});saveDB();renderAll();Z.custs();alert(`تمت إضافة ${n}`+(bad.length?`\nلم تتم إضافة:\n${bad.join('\n')}`:''));};
 Z.file=i=>{const c=db.customers[i],s=db.sales.filter(x=>x.customer===c.name),z={};s.forEach(v=>v.items.forEach(t=>{const it=db.inventory.find(y=>y.id===t.itemId);if(it&&it.size)z[it.size]=(z[it.size]||0)+t.qty;}));
 const inp=(k,l,t)=>`<label>${l}</label><input id="z-${k}" type="${t||'text'}" value="${E(c[k]||'')}" style="width:100%">`;
-panel(E(c.name),`<p><b>المستحق: ${f(c.debt)} ج.م</b> | المقاسات: ${Object.entries(z).sort((a,b)=>b[1]-a[1]).map(e=>E(e[0])).join('، ')||'—'}</p>${inp('phone','التليفون')}${inp('address','العنوان')}${inp('rating','التصنيف')}${inp('notes','ملاحظات')}${inp('limit','حد الآجل (0 = بلا حد)','number')}${inp('due','تاريخ الاستحقاق','date')}<button class="btn btn-primary" onclick="Z.save(${i})">حفظ</button><h4>كشف الحساب</h4><table>${(c.history||[]).map(h=>`<tr><td>${E(h.date)}</td><td>${E(h.desc)}</td><td dir="ltr">${E(h.amount)}</td></tr>`).join('')}</table><h4>المشتريات</h4>${s.map(v=>`<p>#${v.id} — ${E(v.date)} — ${f(v.net)}: ${v.items.map(t=>E(t.name)+'×'+t.qty).join('، ')}</p>`).join('')}`);};
-Z.save=i=>{const c=db.customers[i];['phone','address','rating','notes','limit','due'].forEach(k=>c[k]=$('z-'+k).value.trim());saveDB();renderAll();alert('تم الحفظ');};
+panel(E(c.name),`<p><b>المستحق: ${f(c.debt)} ج.م</b> | المقاسات: ${Object.entries(z).sort((a,b)=>b[1]-a[1]).map(e=>E(e[0])).join('، ')||'—'}</p>${inp('phone','التليفون')}${inp('phone2','تليفون ثانٍ')}${inp('address','العنوان')}${inp('rating','التصنيف')}${inp('notes','ملاحظات')}${inp('limit','حد الآجل (0 = بلا حد)','number')}${inp('due','تاريخ الاستحقاق','date')}<button class="btn btn-primary" onclick="Z.save(${i})">حفظ</button><h4>كشف الحساب</h4><table>${(c.history||[]).map(h=>`<tr><td>${E(h.date)}</td><td>${E(h.desc)}</td><td dir="ltr">${E(h.amount)}</td></tr>`).join('')}</table><h4>المشتريات</h4>${s.map(v=>`<p>#${v.id} — ${E(v.date)} — ${f(v.net)}: ${v.items.map(t=>E(t.name)+'×'+t.qty).join('، ')}</p>`).join('')}`);};
+Z.save=i=>{const c=db.customers[i];['phone','phone2','address','rating','notes','limit','due'].forEach(k=>c[k]=$('z-'+k).value.trim());saveDB();renderAll();alert('تم الحفظ');};
 const _commit=commitSaleInvoice;commitSaleInvoice=function(){if($('pos-type').value==='آجل'){if(!ok('credit')){closeReviewModal();return deny();}const c=db.customers[$('pos-customer').value];if(c&&+c.limit>0&&+c.debt+calcPosTotal()-(+$('pos-paid').value||0)>+c.limit){closeReviewModal();return alert(`تجاوز حد الآجل للعميل (${c.limit} ج.م). المستحق حالياً ${f(c.debt)}`);}}_commit();};
 const _pay=payCustomerDebt;payCustomerDebt=function(i){if(!ok('pay'))return deny();const c=db.customers[i],old=+c.debt;_pay(i);const paid=old-c.debt;if(paid<=0)return;
 Z.rc={i,text:`${db.brandName}\nإيصال سداد - ${new Date().toLocaleDateString('ar-EG')}\nالعميل: ${c.name}\nالمدفوع: ${f(paid)} ج.م\nالمتبقي: ${f(c.debt)} ج.م`};
@@ -2524,5 +2524,35 @@ box.querySelectorAll('button').forEach(b=>{const [ic,l]=b.innerHTML.split('<br>'
 renderAll();
 })();
 </script>
+<script>
+(function(){
+const C={};window.C=C;const f=n=>(+n||0).toFixed(2),r2=n=>Math.round(n*100)/100,ymd=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const canMark=()=>isA()||!!((db.extraPerms||{})[currentUser.name]||{}).markup;
+const add=(k,per)=>{const d=new Date();if(per==='w')d.setDate(d.getDate()+7*k);else{const day=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+k);d.setDate(Math.min(day,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()));}return ymd(d);};
+$('pos-type').closest('div').insertAdjacentHTML('afterend','<div id="cr" style="display:none"><label>زيادة الآجل %</label><input id="cr-p" type="number" min="0"><label>عدد الدفعات</label><input id="cr-n" type="number" min="1" value="4"><label>المواعيد</label><select id="cr-t"><option value="m">شهرية</option><option value="w">أسبوعية</option></select></div>');
+const show=()=>{const on=$('pos-type').value==='آجل';$('cr').style.display=on?'block':'none';if(on&&currentUser){const p=$('cr-p');p.disabled=!canMark();if(p.value===''||p.disabled)p.value=db.creditPct??80;}};
+const _render=renderPosCart;renderPosCart=function(){show();const pct=$('pos-type').value==='آجل'?Math.max(0,+$('cr-p').value||0):0;posCart.forEach(c=>{if(c.base===undefined)c.base=+c.price;c.price=r2(c.base*(1+pct/100));c.total=r2(c.price*c.qty);});_render();};
+$('pos-type').addEventListener('change',()=>renderPosCart());$('cr-p').addEventListener('input',()=>renderPosCart());
+/* الدفعات: المسدد يوزع على الأقدم */
+const rows=c=>{const a=(c.plans||[]).flatMap(p=>p.items).sort((x,y)=>x.due<y.due?-1:1);let paid=Math.max(0,a.reduce((t,x)=>t+x.amt,0)-(+c.debt||0));return a.map(x=>{const u=Math.min(paid,x.amt);paid-=u;return{x,left:r2(x.amt-u)};});};
+const setDue=c=>{if(!c.plans)return;const n=rows(c).find(r=>r.left>0);c.due=n?n.x.due:'';};
+const _commit=commitSaleInvoice;commitSaleInvoice=function(){const n=db.sales.length,type=$('pos-type').value,c=db.customers[$('pos-customer').value];_commit();
+ if(db.sales.length===n)return;const inv=db.sales[db.sales.length-1];$('cr-p').value='';
+ if(type!=='آجل'||!c||!(inv.remain>0))return;const k=Math.max(1,parseInt($('cr-n').value)||1),per=$('cr-t').value,each=Math.floor(inv.remain/k*100)/100;
+ c.plans=c.plans||[];c.plans.push({date:inv.date,inv:inv.id,items:Array.from({length:k},(_,i)=>({due:add(i+1,per),amt:i===k-1?r2(inv.remain-each*(k-1)):each}))});setDue(c);saveDB();renderAll();C.open(db.customers.indexOf(c));};
+const _pay=payCustomerDebt;payCustomerDebt=function(i){_pay(i);const c=db.customers[i];setDue(c);saveDB();};
+const text=c=>`${db.brandName}\nالعميل: ${c.name}\nإجمالي المستحق: ${f(c.debt)} ج.م\nمواعيد الدفعات:\n`+(rows(c).filter(r=>r.left>0).map(r=>`• ${r.x.due}: ${f(r.left)} ج.م${r.x.due<ymd(new Date())?' (متأخرة)':''}`).join('\n')||'لا توجد دفعات مجدولة');
+C.send=(i,k)=>{const c=db.customers[i];let p=normalizeDigits(c[k]||'').replace(/\D/g,'');if(!p)return alert('لا يوجد رقم');if(p.startsWith('0'))p='2'+p;open('https://wa.me/'+p+'?text='+encodeURIComponent(text(c)),'_blank');};
+C.print=i=>{const a=$('print-area');a.className='';a.innerHTML=`<pre dir="rtl" style="font-size:12pt;white-space:pre-wrap;color:#000">${E(text(db.customers[i]))}</pre>`;a.style.display='block';print();a.style.display='none';};
+C.open=i=>{const c=db.customers[i];panel('مواعيد دفعات '+E(c.name),`<pre style="white-space:pre-wrap">${E(text(c))}</pre><button class="btn btn-primary" onclick="C.send(${i},'phone')">واتساب ١</button> <button class="btn" onclick="C.send(${i},'phone2')">واتساب ٢</button> <button class="btn" onclick="C.print(${i})">طباعة</button>${isA()?`<p>غرامة تأخير % <input id="lf" type="number" min="0"> <button class="btn btn-danger" onclick="C.fee(${i})">إضافة</button></p>`:''}`);};
+C.fee=i=>{if(!isA())return;const c=db.customers[i],pct=+$('lf').value,late=rows(c).filter(r=>r.left>0&&r.x.due<ymd(new Date())&&!r.x.fee&&!r.x.feed),base=late.reduce((t,r)=>t+r.left,0),fee=r2(base*pct/100);
+ if(!(fee>0))return alert('لا توجد دفعات متأخرة لم تحتسب عليها غرامة، أو النسبة صفر');if(!confirm(`المتأخر ${f(base)}، الغرامة ${f(fee)} ج.م. إضافتها؟`))return;
+ late.forEach(r=>r.x.feed=true);c.debt=r2(+c.debt+fee);c.plans.push({date:'fee',items:[{due:ymd(new Date()),amt:fee,fee:true}]});(c.history=c.history||[]).push({date:new Date().toLocaleDateString('ar-EG'),desc:'غرامة تأخير',amount:`+${fee} ج.م`});setDue(c);logAudit('غرامة تأخير',c.name+' '+fee);saveDB();renderAll();C.open(i);};
+C.list=()=>panel('أقساط الآجل',`${isA()?`<p>نسبة الزيادة الافتراضية % <input type="number" value="${db.creditPct??80}" onchange="db.creditPct=Math.max(0,+this.value||0);saveDB()"></p>`:''}<table>${db.customers.map((c,i)=>c.plans&&c.debt>0?`<tr><td>${E(c.name)}</td><td>${f(c.debt)}</td><td>${E(c.due||'')}</td><td><button onclick="C.open(${i})">عرض</button></td></tr>`:'').join('')}</table>`);
+const _home=home;home=function(){_home();const h=$('sec-home');if(!h||!currentUser||!(isA()||((db.extraPerms||{})[currentUser.name]||{}).credit))return;h.querySelector('.tiles').insertAdjacentHTML('beforeend','<button onclick="C.list()"><i style="background:#9d174d">🗓️</i><span>أقساط الآجل</span></button>');};
+renderAll();
+})();
+</script>
+<script>(function(){const _h=home;home=function(){_h();const h=document.getElementById('sec-home');if(h&&!h.querySelector('.ver'))h.insertAdjacentHTML('beforeend','<p class="ver" style="text-align:center"><span style="background:#fffd;color:#111;border-radius:8px;padding:3px 10px">نسخة 7</span></p>');};renderAll();})();</script>
 </body>
 </html>
