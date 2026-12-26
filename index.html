@@ -2444,7 +2444,7 @@ X.debt=i=>{const c=db.customers[i];wa(c.phone,`أهلاً ${c.name}، نذكرك
 X.close=()=>{const d=today(),s=db.sales.filter(x=>x.date===d);
  const col=sum(db.customers.flatMap(c=>c.history||[]).filter(h=>h.date===d&&String(h.desc).startsWith('سداد')),h=>Math.abs(parseFloat(h.amount)));
  const ref=sum(db.returns.filter(r=>r.date===d&&r.type==='عميل'&&r.party==='عميل نقدي'),r=>r.total),ex=sum(db.expenses.filter(x=>x.date===d),x=>x.amount),paid=sum(s,x=>x.paid);
- panel('تقفيل اليومية '+d,`<p>عدد الفواتير: ${s.length}</p><p>إجمالي المبيعات: ${F(sum(s,x=>x.net))}</p><p>المحصل من البيع: ${F(paid)}</p><p>الآجل: ${F(sum(s,x=>x.remain))}</p><p>سداد ديون: ${F(col)}</p><p>مرتجع نقدي: ${F(ref)}</p><p>المصروفات: ${F(ex)}</p><h3>صافي حركة الدرج: ${F(paid+col-ref-ex)} ج.م</h3><p>لا يشمل مدفوعات الموردين ومسحوبات الشركاء ورصيد أول اليوم.</p>`);};
+ panel('تقفيل اليومية '+d,`<p>عدد الفواتير: ${s.length}</p><p>إجمالي المبيعات: ${F(sum(s,x=>x.net))}</p><p>المحصل من البيع: ${F(paid)}</p><p>الآجل: ${F(sum(s,x=>x.remain))}</p><p>سداد ديون: ${F(col)}</p><p>مرتجع نقدي: ${F(ref)}</p><p>المصروفات: ${F(ex)}</p><h3>صافي حركة الدرج (مع العربون): ${F(drawer())} ج.م</h3><p>لا يشمل مدفوعات الموردين ومسحوبات الشركاء ورصيد أول اليوم.</p>`);};
 X.best=()=>{const lim=Date.now()-30*864e5,m={},z={};db.sales.filter(s=>dt(s)>=lim).forEach(s=>s.items.forEach(t=>{const i=db.inventory.find(i=>i.id===t.itemId)||{};m[t.name]=(m[t.name]||0)+ +t.qty;const k=[i.size,i.color].filter(Boolean).join(' / ');if(k)z[k]=(z[k]||0)+ +t.qty;}));
  const tb=o=>'<table>'+Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,10).map(e=>`<tr><td>${E(e[0])}</td><td>${e[1]}</td></tr>`).join('')+'</table>';panel('الأكثر مبيعاً (30 يوماً)',tb(m)+'<h4>المقاسات والألوان</h4>'+tb(z));};
 X.cloud=()=>panel('دخول السحابة','<input id="ce" type="email" placeholder="إيميل Firebase"> <input id="cp" type="password" placeholder="كلمة السر"> <button class="btn btn-primary" onclick="X.login()">دخول</button><p id="cs"></p>');
@@ -2531,7 +2531,7 @@ const canMark=()=>isA()||!!((db.extraPerms||{})[currentUser.name]||{}).markup;
 const add=(k,per)=>{const d=new Date();if(per==='w')d.setDate(d.getDate()+7*k);else{const day=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+k);d.setDate(Math.min(day,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()));}return ymd(d);};
 $('pos-type').closest('div').insertAdjacentHTML('afterend','<div id="cr" style="display:none"><label>زيادة الآجل %</label><input id="cr-p" type="number" min="0"><label>عدد الدفعات</label><input id="cr-n" type="number" min="1" value="4"><label>المواعيد</label><select id="cr-t"><option value="m">شهرية</option><option value="w">أسبوعية</option></select></div>');
 const show=()=>{const on=$('pos-type').value==='آجل';$('cr').style.display=on?'block':'none';if(on&&currentUser){const p=$('cr-p');p.disabled=!canMark();if(p.value===''||p.disabled)p.value=db.creditPct??80;}};
-const _render=renderPosCart;renderPosCart=function(){show();const pct=$('pos-type').value==='آجل'?Math.max(0,+$('cr-p').value||0):0;posCart.forEach(c=>{if(c.base===undefined)c.base=+c.price;c.price=r2(c.base*(1+pct/100));c.total=r2(c.price*c.qty);});_render();};
+const _render=renderPosCart;renderPosCart=function(){show();const pct=$('pos-type').value==='آجل'?Math.max(0,+$('cr-p').value||0):0;posCart.forEach(c=>{if(c.base===undefined)c.base=+c.price;c.price=r2(c.base*(1-(window.offerPct?offerPct(c):0)/100)*(1+pct/100));c.total=r2(c.price*c.qty);});_render();};
 $('pos-type').addEventListener('change',()=>renderPosCart());$('cr-p').addEventListener('input',()=>renderPosCart());
 /* الدفعات: المسدد يوزع على الأقدم */
 const rows=c=>{const a=(c.plans||[]).flatMap(p=>p.items).sort((x,y)=>x.due<y.due?-1:1);let paid=Math.max(0,a.reduce((t,x)=>t+x.amt,0)-(+c.debt||0));return a.map(x=>{const u=Math.min(paid,x.amt);paid-=u;return{x,left:r2(x.amt-u)};});};
@@ -2553,6 +2553,63 @@ const _home=home;home=function(){_home();const h=$('sec-home');if(!h||!currentUs
 renderAll();
 })();
 </script>
-<script>(function(){const _h=home;home=function(){_h();const h=document.getElementById('sec-home');if(h&&!h.querySelector('.ver'))h.insertAdjacentHTML('beforeend','<p class="ver" style="text-align:center"><span style="background:#fffd;color:#111;border-radius:8px;padding:3px 10px">نسخة 7</span></p>');};renderAll();})();</script>
+<script>(function(){const _h=home;home=function(){_h();const h=document.getElementById('sec-home');if(h&&!h.querySelector('.ver'))h.insertAdjacentHTML('beforeend','<p class="ver" style="text-align:center"><span style="background:#fffd;color:#111;border-radius:8px;padding:3px 10px">نسخة 9</span></p>');};renderAll();})();</script>
+<script>
+(function(){
+const K={};window.K=K;const f=n=>(+n||0).toFixed(2),S=(a,g)=>a.reduce((t,x)=>t+(+g(x)||0),0),day=()=>new Date().toLocaleDateString('ar-EG'),iso=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const ok=k=>isA()||!!((db.extraPerms||{})[currentUser.name]||{})[k],inp=(i,p,t)=>`<input id="${i}" type="${t||'text'}" placeholder="${p}" style="width:100%">`,table=(h,r)=>`<div class="sc"><table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${r}</table></div>`;
+/* 1 الأرباح */
+K.profit=()=>{if(!isA())return;const calc=(a,b)=>{const inR=x=>{const t=dt(x);return t>=a&&t<b};const s=db.sales.filter(inR),r=db.returns.filter(x=>x.type==='عميل'&&inR(x));
+const sales=S(s,x=>x.net)-S(r,x=>x.total),cost=S(s.flatMap(x=>x.items),i=>i.cost*i.qty)-S(r,x=>(db.inventory.find(i=>i.name===x.itemName)||{}).cost*x.qty),ex=S(db.expenses.filter(inR),x=>x.amount);return[sales,cost,ex,sales-cost-ex];};
+const d=new Date(),y=d.getFullYear(),m=d.getMonth(),P=[calc(new Date(y,m,d.getDate()).getTime(),Infinity),calc(new Date(y,m,1).getTime(),Infinity),calc(new Date(y,m-1,1).getTime(),new Date(y,m,1).getTime())];
+panel('الأرباح',table(['','اليوم','هذا الشهر','الشهر السابق'],['صافي المبيعات','تكلفة البضاعة','المصروفات','صافي الربح'].map((l,k)=>`<tr><th>${l}</th>${P.map(p=>`<td>${f(p[k])}</td>`).join('')}</tr>`).join(''))+'<p>الآجل محسوب ضمن المبيعات ولو لم يُحصّل بعد. غرامات التأخير غير محسوبة.</p>');};
+/* 2 المقاسات والألوان */
+K.matrix=()=>{if(!ok('stock'))return;panel('موديل بالمقاسات والألوان',inp('mc','كود الموديل')+inp('mn','اسم الصنف')+inp('mk','تكلفة القطعة','number')+inp('mp','سعر البيع','number')+inp('ms','المقاسات: S,M,L')+inp('ml','الألوان: أسود,أبيض')+'<button class="btn" onclick="K.grid()">عمل الجدول</button><div id="mg"></div>');};
+K.grid=()=>{const sp=id=>$(id).value.split(/[,،]/).map(x=>x.trim()).filter(Boolean),s=sp('ms'),c=sp('ml');const cs=c.length?c:[''],ss=s.length?s:[''];
+$('mg').innerHTML=table(['اللون \\ المقاس',...ss.map(E)],cs.map(col=>`<tr><th>${E(col||'-')}</th>${ss.map(z=>`<td><input class="mq" type="number" min="0" data-s="${E(z)}" data-c="${E(col)}" style="width:60px"></td>`).join('')}</tr>`).join(''))+'<button class="btn btn-primary" onclick="K.saveM()">إضافة للمخزن</button>';};
+K.saveM=()=>{const code=normalizeDigits($('mc').value.trim()),name=$('mn').value.trim(),cost=+$('mk').value,price=+$('mp').value,q=[...document.querySelectorAll('.mq')].filter(x=>+x.value>0);
+if(!code||!name||!(cost>0)||!(price>0)||!q.length)return alert('أكمل الكود والاسم والتكلفة والسعر والكميات');
+q.forEach((x,n)=>{const size=x.dataset.s,color=x.dataset.c;let it=db.inventory.find(i=>i.code===code&&(i.size||'')===size&&(i.color||'')===color);if(!it){it={id:Date.now()+n,code,supplierCode:code,name,size,color,barcode:'',qty:0};db.inventory.push(it);}it.cost=cost;it.price=price;it.qty+=Math.floor(+x.value);});
+logAudit('إضافة موديل',name);saveDB();renderAll();alert('تمت الإضافة');K.matrix();};
+/* 3 لازم تشتري */
+K.buy=()=>{if(!ok('report'))return;const lim=Date.now()-30*864e5,sold={};db.sales.filter(s=>dt(s)>=lim).forEach(s=>s.items.forEach(t=>sold[t.itemId]=(sold[t.itemId]||0)+ +t.qty));
+const r=db.inventory.filter(i=>sold[i.id]&&i.qty/(sold[i.id]/30)<=14).map(i=>`<tr><td>${E(i.name)} ${E(i.size||'')} ${E(i.color||'')}</td><td>${sold[i.id]}</td><td>${i.qty}</td><td>${Math.max(1,sold[i.id]-i.qty)}</td></tr>`).join('');
+panel('لازم تشتري',r?table(['الصنف','بيع 30 يوم','الرصيد','المقترح'],r):'<p>لا يوجد صنف مهدد بالنفاد خلال أسبوعين.</p>');};
+/* 4 العروض */
+window.offerPct=c=>{const it=db.inventory.find(i=>i.id===c.itemId)||{},t=iso();return Math.max(0,...(db.offers||[]).filter(o=>(!o.code||o.code===it.code)&&o.from<=t&&o.to>=t).map(o=>o.pct));};
+K.offers=()=>{if(!isA())return;panel('العروض',inp('oc','كود الموديل (فارغ = كل الأصناف)')+inp('op','الخصم %','number')+'من'+inp('of','','date')+'إلى'+inp('ot','','date')+'<button class="btn btn-primary" onclick="K.addO()">إضافة</button>'+table(['الموديل','%','من','إلى',''],(db.offers||[]).map((o,k)=>`<tr><td>${E(o.code||'الكل')}</td><td>${o.pct}</td><td>${o.from}</td><td>${o.to}</td><td><button onclick="db.offers.splice(${k},1);saveDB();K.offers()">✕</button></td></tr>`).join('')));};
+K.addO=()=>{const pct=+$('op').value,from=$('of').value,to=$('ot').value;if(!(pct>0&&pct<100)||!from||!to||to<from)return alert('راجع النسبة والتواريخ');(db.offers=db.offers||[]).push({id:Date.now(),code:normalizeDigits($('oc').value.trim()),pct,from,to});saveDB();K.offers();};
+/* 5 الحجز */
+K.holds=()=>{if(!ok('pos')&&!can('pos'))return;panel('حجز بعربون',`<select id="hi" style="width:100%">${opts()}</select>`+inp('hq','الكمية','number')+inp('hn','اسم العميل')+inp('hp','التليفون','tel')+inp('hd','العربون','number')+'<button class="btn btn-primary" onclick="K.hold()">حجز</button>'+table(['العميل','الصنف','العربون','الباقي',''],(db.holds||[]).filter(h=>h.status==='open').map(h=>`<tr><td>${E(h.name)}<br>${E(h.phone)}</td><td>${E(h.item)} ×${h.qty}</td><td>${f(h.dep)}</td><td>${f(h.price*h.qty-h.dep)}</td><td><button onclick="K.deliver(${h.id})">تسليم</button> <button onclick="K.cancel(${h.id})">إلغاء</button></td></tr>`).join('')));};
+K.hold=()=>{const it=db.inventory[$('hi').value],q=parseInt($('hq').value)||1,name=$('hn').value.trim(),dep=+$('hd').value;if(!it||!name||q<1||q>it.qty||!(dep>0)||dep>it.price*q)return alert('راجع الصنف والكمية والاسم والعربون');
+it.qty-=q;(db.holds=db.holds||[]).push({id:Date.now(),itemId:it.id,item:[it.name,it.size,it.color].filter(Boolean).join(' - '),qty:q,price:+it.price,name,phone:$('hp').value.trim(),dep,made:day(),status:'open'});saveDB();renderAll();K.holds();};
+K.deliver=id=>{const h=db.holds.find(x=>x.id===id),i=db.inventory.findIndex(x=>x.id===h.itemId);if(i<0)return alert('الصنف غير موجود');if(posCart.length)return alert('أنهِ الفاتورة المفتوحة أولاً');if(!confirm(`حصّل من العميل ${f(h.price*h.qty-h.dep)} ج.م ثم أكد التسليم`))return;
+const n=db.sales.length;db.inventory[i].qty+=h.qty;showSection('pos');$('pos-type').value='نقدي';$('pos-discount').value=0;$('pos-search').value='';searchPosItem();$('pos-item').value=i;$('pos-qty').value=h.qty;addToCart();if(posCart[0]){posCart[0].base=h.price;renderPosCart();commitSaleInvoice();}
+if(db.sales.length>n){h.status='sold';h.closed=day();}else{db.inventory[i].qty-=h.qty;posCart=[];renderPosCart();}saveDB();renderAll();$('tm').style.display='none';};
+K.cancel=id=>{const h=db.holds.find(x=>x.id===id);if(!confirm(`إلغاء الحجز ورد العربون ${f(h.dep)}؟`))return;const it=db.inventory.find(x=>x.id===h.itemId);if(it)it.qty+=h.qty;h.status='cancel';h.closed=day();saveDB();renderAll();K.holds();};
+window.holdCash=d=>S((db.holds||[]).filter(h=>h.made===d),h=>h.dep)-S((db.holds||[]).filter(h=>h.closed===d),h=>h.dep);
+/* 6 الوردية */
+window.drawer=()=>{const d=day(),col=S(db.customers.flatMap(c=>c.history||[]).filter(h=>h.date===d&&String(h.desc).startsWith('سداد')),h=>Math.abs(parseFloat(h.amount)));
+return S(db.sales.filter(x=>x.date===d),x=>x.paid)+col-S(db.returns.filter(r=>r.date===d&&r.type==='عميل'&&r.party==='عميل نقدي'),r=>r.total)-S(db.expenses.filter(x=>x.date===d),x=>x.amount)+holdCash(d);};
+K.shift=()=>{panel('تقفيل الوردية',inp('so','رصيد أول اليوم','number')+inp('sc','الفلوس الموجودة في الدرج','number')+'<button class="btn btn-primary" onclick="K.saveS()">تقفيل</button>'+(isA()?table(['التاريخ','المستخدم','المتوقع','الفعلي','الفرق'],(db.shifts||[]).slice(-30).reverse().map(s=>`<tr><td>${E(s.date)}</td><td>${E(s.by)}</td><td>${f(s.expected)}</td><td>${f(s.counted)}</td><td dir="ltr">${f(s.diff)}</td></tr>`).join('')):''));};
+K.saveS=()=>{if($('sc').value==='')return alert('عدّ الدرج واكتب المبلغ');const counted=+$('sc').value,expected=(+$('so').value||0)+drawer(),diff=counted-expected;(db.shifts=db.shifts||[]).push({date:day(),ts:Date.now(),by:currentUser.name||'الأدمن',counted,expected,diff});saveDB();alert(diff===0?'الدرج مضبوط':(diff>0?'زيادة ':'عجز ')+f(Math.abs(diff)));K.shift();};
+const _home=home;home=function(){_home();const h=$('sec-home');if(!h||!currentUser)return;
+h.querySelector('.tiles').insertAdjacentHTML('beforeend',[['📈','الأرباح','profit',isA()],['👕','مقاسات وألوان','matrix',ok('stock')],['🛍️','لازم تشتري','buy',ok('report')],['🏷️','العروض','offers',isA()],['🔖','الحجز','holds',can('pos')],['💵','الوردية','shift',can('pos')]].filter(t=>t[3]).map(t=>`<button onclick="K.${t[2]}()"><i style="background:#7c2d12">${t[0]}</i><span>${t[1]}</span></button>`).join(''));};
+renderAll();
+})();
+</script>
+<script>
+(function(){
+const R={};window.SZ=R;const iso=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+R.open=(a,b)=>{const now=new Date();a=a||iso(new Date(Date.now()-30*864e5));b=b||iso(now);
+const from=new Date(a+'T00:00:00').getTime(),to=new Date(b+'T23:59:59').getTime(),sold={};
+db.sales.filter(s=>{const t=dt(s);return t>=new Date(new Date(from).setHours(0,0,0,0)).getTime()&&t<=to}).forEach(s=>s.items.forEach(i=>sold[i.itemId]=(sold[i.itemId]||0)+ +i.qty));
+const M={};db.inventory.forEach(i=>{const k=(i.code&&i.code!=='-'?i.code:'')+'|'+i.name;(M[k]=M[k]||[]).push(i);});
+const html=Object.values(M).map(list=>{const n=list.reduce((t,i)=>t+(sold[i.id]||0),0);return{n,h:`<h4>${E(list[0].code)} - ${E(list[0].name)} (اتباع ${n})</h4><div class="sc"><table><tr><th>المقاس</th><th>اللون</th><th>اتباع</th><th>المتبقي</th></tr>${list.map(i=>`<tr><td>${E(i.size||'-')}</td><td>${E(i.color||'-')}</td><td>${sold[i.id]||0}</td><td>${i.qty}</td></tr>`).join('')}</table></div>`};}).sort((x,y)=>y.n-x.n).map(x=>x.h).join('');
+panel('تقرير المقاسات',`من <input id="za" type="date" value="${a}"> إلى <input id="zz" type="date" value="${b}"> <button class="btn btn-primary" onclick="SZ.open($('za').value,$('zz').value)">عرض</button><p>الكميات المباعة قبل خصم المرتجعات.</p>${html||'<p>لا توجد أصناف</p>'}`);};
+const _home=home;home=function(){_home();const h=$('sec-home');if(!h||!currentUser||!(isA()||((db.extraPerms||{})[currentUser.name]||{}).report))return;h.querySelector('.tiles').insertAdjacentHTML('beforeend','<button onclick="SZ.open()"><i style="background:#4338ca">📏</i><span>تقرير المقاسات</span></button>');};
+renderAll();
+})();
+</script>
 </body>
 </html>
