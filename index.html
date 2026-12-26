@@ -2553,7 +2553,7 @@ const _home=home;home=function(){_home();const h=$('sec-home');if(!h||!currentUs
 renderAll();
 })();
 </script>
-<script>(function(){const _h=home;home=function(){_h();const h=document.getElementById('sec-home');if(h&&!h.querySelector('.ver'))h.insertAdjacentHTML('beforeend','<p class="ver" style="text-align:center"><span style="background:#fffd;color:#111;border-radius:8px;padding:3px 10px">نسخة 10</span></p>');};renderAll();})();</script>
+<script>(function(){const _h=home;home=function(){_h();const h=document.getElementById('sec-home');if(h&&!h.querySelector('.ver'))h.insertAdjacentHTML('beforeend','<p class="ver" style="text-align:center"><span style="background:#fffd;color:#111;border-radius:8px;padding:3px 10px">نسخة 11</span></p>');};renderAll();})();</script>
 <script>
 (function(){
 const K={};window.K=K;const f=n=>(+n||0).toFixed(2),S=(a,g)=>a.reduce((t,x)=>t+(+g(x)||0),0),day=()=>new Date().toLocaleDateString('ar-EG'),iso=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
@@ -2638,6 +2638,29 @@ const _home=home;home=function(){_home();const h=$('sec-home');if(!h||!currentUs
 if(allowed()){add('T.list()','🔔','تذكير الدفعات');const n=T.due().length;if(n)h.insertAdjacentHTML('afterbegin',`<button class="btn btn-danger" style="width:100%" onclick="T.list()">🔔 ${n} دفعة مستحقة أو قريبة</button>`);}
 if(isA())add('T.backups()','🗄️','النسخ اليومية');};
 renderAll();
+})();
+</script>
+<script>
+(function(){
+const sel=$('pos-item');
+sel.closest('div').insertAdjacentHTML('afterend','<div id="vz" style="margin:8px 0"></div>');
+function sizes(){const box=$('vz'),it=sel.value===''?null:db.inventory[sel.value];if(!it){box.innerHTML='';return;}
+ const v=db.inventory.map((x,i)=>({x,i})).filter(o=>o.x.name===it.name&&o.x.code===it.code);
+ box.innerHTML='<b>اختر المقاس / اللون:</b><br>'+v.map(o=>`<button type="button" data-i="${o.i}" ${o.x.qty>0?'':'disabled'} style="margin:3px;padding:8px 12px;border-radius:8px;border:2px solid ${o.i==sel.value?'#d97706':'#cbd5e1'};background:${o.i==sel.value?'#fde68a':'#fff'};color:#111">${E([o.x.size,o.x.color].filter(Boolean).join(' - ')||'بدون مقاس')} (${o.x.qty})</button>`).join('');}
+$('vz').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=b.dataset.i;if(![...sel.options].some(o=>o.value===i)){$('pos-search').value='';searchPosItem();}sel.value=i;sel.dispatchEvent(new Event('change'));sizes();};
+sel.addEventListener('change',sizes);
+const _s=searchPosItem;searchPosItem=function(){_s.apply(this,arguments);sizes();};
+/* عميل جديد داخل الفاتورة */
+const btn=[...document.querySelectorAll('#sec-pos button')].find(b=>b.textContent==='➕ عميل جديد');
+btn.insertAdjacentHTML('afterend','<div id="iq" style="display:none"><input id="iq-n" placeholder="اسم العميل *"><input id="iq-p" type="tel" placeholder="التليفون"><input id="iq-p2" type="tel" placeholder="تليفون ثانٍ"><input id="iq-a" placeholder="العنوان"><button type="button" class="btn btn-primary" id="iq-s">حفظ العميل ومتابعة الفاتورة</button></div>');
+btn.onclick=()=>{$('iq').style.display=$('iq').style.display==='none'?'block':'none';};
+$('iq-s').onclick=()=>{const name=$('iq-n').value.trim();if(!name)return alert('أدخل اسم العميل');let i=db.customers.findIndex(c=>c.name===name);
+ if(i<0){db.customers.push({name,phone:normalizeDigits($('iq-p').value.trim()),phone2:normalizeDigits($('iq-p2').value.trim()),address:$('iq-a').value.trim(),debt:0,history:[]});saveDB();renderAll();i=db.customers.length-1;}else alert('العميل مسجل بالفعل وتم اختياره');
+ $('pos-customer').value=i;$('iq').style.display='none';['iq-n','iq-p','iq-p2','iq-a'].forEach(k=>$(k).value='');};
+/* إبقاء اختيارات الفاتورة عند تحديث الشاشة أو المزامنة */
+let done=false;const _c=commitSaleInvoice;commitSaleInvoice=function(){done=true;try{_c();}finally{done=false;sizes();}};
+const _r=renderAll;renderAll=function(){const c=(db.customers[$('pos-customer').value]||{}).name,id=(db.inventory[sel.value]||{}).id,keep=['pos-type','pos-paid','pos-discount','pos-qty'].map(k=>[k,$(k)&&$(k).value]);
+ _r();if(done||!currentUser)return;const i=db.customers.findIndex(x=>x.name===c);if(c&&i>=0)$('pos-customer').value=i;const j=db.inventory.findIndex(x=>x.id===id);if(id!==undefined&&j>=0)sel.value=j;keep.forEach(([k,v])=>{if($(k)&&v)$(k).value=v;});sizes();};
 })();
 </script>
 </body>
