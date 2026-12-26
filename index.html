@@ -2553,7 +2553,7 @@ const _home=home;home=function(){_home();const h=$('sec-home');if(!h||!currentUs
 renderAll();
 })();
 </script>
-<script>(function(){const _h=home;home=function(){_h();const h=document.getElementById('sec-home');if(h&&!h.querySelector('.ver'))h.insertAdjacentHTML('beforeend','<p class="ver" style="text-align:center"><span style="background:#fffd;color:#111;border-radius:8px;padding:3px 10px">نسخة 9</span></p>');};renderAll();})();</script>
+<script>(function(){const _h=home;home=function(){_h();const h=document.getElementById('sec-home');if(h&&!h.querySelector('.ver'))h.insertAdjacentHTML('beforeend','<p class="ver" style="text-align:center"><span style="background:#fffd;color:#111;border-radius:8px;padding:3px 10px">نسخة 10</span></p>');};renderAll();})();</script>
 <script>
 (function(){
 const K={};window.K=K;const f=n=>(+n||0).toFixed(2),S=(a,g)=>a.reduce((t,x)=>t+(+g(x)||0),0),day=()=>new Date().toLocaleDateString('ar-EG'),iso=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
@@ -2608,6 +2608,35 @@ const M={};db.inventory.forEach(i=>{const k=(i.code&&i.code!=='-'?i.code:'')+'|'
 const html=Object.values(M).map(list=>{const n=list.reduce((t,i)=>t+(sold[i.id]||0),0);return{n,h:`<h4>${E(list[0].code)} - ${E(list[0].name)} (اتباع ${n})</h4><div class="sc"><table><tr><th>المقاس</th><th>اللون</th><th>اتباع</th><th>المتبقي</th></tr>${list.map(i=>`<tr><td>${E(i.size||'-')}</td><td>${E(i.color||'-')}</td><td>${sold[i.id]||0}</td><td>${i.qty}</td></tr>`).join('')}</table></div>`};}).sort((x,y)=>y.n-x.n).map(x=>x.h).join('');
 panel('تقرير المقاسات',`من <input id="za" type="date" value="${a}"> إلى <input id="zz" type="date" value="${b}"> <button class="btn btn-primary" onclick="SZ.open($('za').value,$('zz').value)">عرض</button><p>الكميات المباعة قبل خصم المرتجعات.</p>${html||'<p>لا توجد أصناف</p>'}`);};
 const _home=home;home=function(){_home();const h=$('sec-home');if(!h||!currentUser||!(isA()||((db.extraPerms||{})[currentUser.name]||{}).report))return;h.querySelector('.tiles').insertAdjacentHTML('beforeend','<button onclick="SZ.open()"><i style="background:#4338ca">📏</i><span>تقرير المقاسات</span></button>');};
+renderAll();
+})();
+</script>
+<script>
+(function(){
+const T={};window.T=T;const f=n=>(+n||0).toFixed(2),ymd=n=>{const d=new Date(Date.now()+n*864e5);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const allowed=()=>currentUser&&(isA()||((db.extraPerms||{})[currentUser.name]||{}).credit);
+/* تذكير الدفعات: المسدد يوزع على الأقدم */
+T.due=()=>{const out=[];db.customers.forEach((c,i)=>{const a=(c.plans||[]).flatMap(p=>p.items).sort((x,y)=>x.due<y.due?-1:1);let paid=Math.max(0,a.reduce((t,x)=>t+x.amt,0)-(+c.debt||0));
+ a.forEach(x=>{const u=Math.min(paid,x.amt);paid-=u;const left=Math.round((x.amt-u)*100)/100;if(left>0&&x.due<=ymd(3))out.push({i,c,due:x.due,left});});});return out.sort((a,b)=>a.due<b.due?-1:1);};
+T.list=()=>{if(!allowed())return;const l=T.due(),sent=JSON.parse(localStorage.getItem('alwaad_reminded')||'{}'),t=ymd(0);
+panel('تذكير الدفعات',l.length?`<div class="sc"><table><tr><th>العميل</th><th>الموعد</th><th>المبلغ</th><th></th></tr>${l.map((r,k)=>`<tr><td>${E(r.c.name)}</td><td>${r.due}<br>${r.due<t?'متأخرة':r.due===t?'اليوم':'قريباً'}</td><td>${f(r.left)}</td><td><button onclick="T.send(${k},'phone')">واتساب ١</button>${r.c.phone2?`<button onclick="T.send(${k},'phone2')">٢</button>`:''}${sent[r.c.name+r.due]===t?' ✔':''}</td></tr>`).join('')}</table></div>`:'<p>لا توجد دفعات مستحقة خلال 3 أيام.</p>');};
+T.send=(k,key)=>{const r=T.due()[k];let p=normalizeDigits(r.c[key]||'').replace(/\D/g,'');if(!p)return alert('لا يوجد رقم');if(p.startsWith('0'))p='2'+p;
+const msg=`أهلاً ${r.c.name}، نذكركم بدفعة قيمتها ${f(r.left)} ج.م ${r.due<ymd(0)?'كان موعدها':'موعدها'} ${r.due}.\nإجمالي المستحق: ${f(r.c.debt)} ج.م\n${db.brandName}`;
+open('https://wa.me/'+p+'?text='+encodeURIComponent(msg),'_blank');const s=JSON.parse(localStorage.getItem('alwaad_reminded')||'{}');s[r.c.name+r.due]=ymd(0);localStorage.setItem('alwaad_reminded',JSON.stringify(s));T.list();};
+/* نسخة يومية على السحابة: 7 أيام دوارة */
+let busy=false;
+T.backup=async()=>{const day=ymd(0);if(busy||!db.firebaseConfig||!localStorage.getItem('alwaad_sync_base')||localStorage.getItem('alwaad_cloud_bk')===day)return;busy=true;
+try{const col=(await cloudRef()).parent,w=new Date().getDay(),head=await col.doc('bk'+w).get();
+ if(!head.exists||head.data().day!==day){const c=Object.assign({},db);delete c.firebaseConfig;const s=JSON.stringify(c),n=Math.ceil(s.length/200000),b=firebase.firestore().batch();for(let i=0;i<n;i++)b.set(col.doc(`bk${w}_${i}`),{data:s.slice(i*200000,(i+1)*200000)});b.set(col.doc('bk'+w),{day,parts:n});await b.commit();}
+ localStorage.setItem('alwaad_cloud_bk',day);}catch(e){console.warn(e);}finally{busy=false;}};
+T.backups=async()=>{if(!isA())return;panel('النسخ اليومية','<p id="bl">جارٍ التحميل…</p>');try{const col=(await cloudRef()).parent,h=(await Promise.all([0,1,2,3,4,5,6].map(w=>col.doc('bk'+w).get()))).map((d,w)=>d.exists?{w,...d.data()}:null).filter(Boolean).sort((a,b)=>a.day<b.day?1:-1);
+ $('bl').innerHTML=h.map(x=>`<p>${x.day} <button onclick="T.restore(${x.w},${x.parts})">استعادة</button></p>`).join('')||'لا توجد نسخ بعد';}catch(e){$('bl').textContent='تعذر التحميل: '+(e.code||e.message);}};
+T.restore=async(w,n)=>{if(!isA()||!confirm('ستعود البيانات لهذا اليوم على كل التليفونات. ستُنزل نسخة من الوضع الحالي أولاً. متابعة؟'))return;
+try{const col=(await cloudRef()).parent,p=await Promise.all(Array.from({length:n},(_,i)=>col.doc(`bk${w}_${i}`).get())),old=JSON.parse(p.map(x=>x.data().data).join(''));downloadBackup();db=Object.assign(old,{firebaseConfig:db.firebaseConfig});saveDB();renderAll();alert('تمت الاستعادة');}catch(e){alert('تعذرت الاستعادة: '+(e.code||e.message));}};
+setTimeout(T.backup,20000);setInterval(T.backup,600000);
+const _home=home;home=function(){_home();const h=$('sec-home');if(!h||!currentUser)return;const add=(fn,ic,l)=>h.querySelector('.tiles').insertAdjacentHTML('beforeend',`<button onclick="${fn}"><i style="background:#b45309">${ic}</i><span>${l}</span></button>`);
+if(allowed()){add('T.list()','🔔','تذكير الدفعات');const n=T.due().length;if(n)h.insertAdjacentHTML('afterbegin',`<button class="btn btn-danger" style="width:100%" onclick="T.list()">🔔 ${n} دفعة مستحقة أو قريبة</button>`);}
+if(isA())add('T.backups()','🗄️','النسخ اليومية');};
 renderAll();
 })();
 </script>
