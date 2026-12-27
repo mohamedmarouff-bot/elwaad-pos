@@ -2809,5 +2809,17 @@ const _add=addToCart;addToCart=function(){const size=$('ms-hand').value.trim(),i
   setTimeout(auto, 400);
 })();
 </script>
+<script>
+/* ترتيب العرض فقط (البيانات وأرقام الأصناف زي ما هي): الاسم ثم اللون ثم المقاس */
+(function(){
+ const body=document.getElementById('inventory-body'),cmp=new Intl.Collator('ar',{numeric:true}).compare;
+ const txt=(r,i)=>r.cells[i]?r.cells[i].textContent.trim():'';
+ const watch=()=>obs.observe(body,{childList:true});
+ function sortRows(){obs.disconnect();
+  [...body.rows].sort((a,b)=>cmp(txt(a,1),txt(b,1))||cmp(txt(a,3),txt(b,3))||cmp(txt(a,2),txt(b,2))).forEach(r=>body.appendChild(r));
+  watch();}
+ const obs=new MutationObserver(sortRows);sortRows();
+})();
+</script>
 </body>
 </html>
