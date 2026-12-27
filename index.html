@@ -2665,34 +2665,28 @@ const _r=renderAll;renderAll=function(){const c=(db.customers[$('pos-customer').
 </script>
 <script>
 (function(){
-const parts=v=>[...new Set(normalizeDigits(String(v||'')).split(/[\\\/,،]/).map(x=>x.trim()).filter(Boolean))];
+const parts=v=>[...new Set(normalizeDigits(String(v||'')).split(/[\/,،]/).map(x=>x.trim()).filter(Boolean))];
 /* المخزون يتوزع على المقاسات بالتساوي، والباقي للأولى */
-/* fresh=بضاعة جديدة (تتضاف للمقاس الموجود). غير كده: تقسيم سطر قديم، والكمية الإجمالية متزيدش */
-const sibOf=(it,s)=>db.inventory.find(x=>x!==it&&x.name===it.name&&x.code===it.code&&(x.color||'')===(it.color||'')&&normalizeDigits(String(x.size||'').trim())===s);
-function split(it,silent,fresh){const p=parts(it.size),total=+it.qty||0;if(p.length<2)return false;
- const have=p.filter(s=>sibOf(it,s)),targets=fresh?p:p.filter(s=>!have.includes(s));
- const left=fresh?total:Math.max(0,total-have.reduce((t,s)=>t+(+sibOf(it,s).qty||0),0));
- if(!fresh&&!have.length&&total<1)return false;
- const q={};targets.forEach((s,i)=>q[s]=Math.floor(left/targets.length)+(i<left%targets.length?1:0));
- const add=targets.filter(s=>q[s]>0);
- if(!silent&&!confirm(`${it.name} (${it.size}): السطر القديم هيتشال\n${p.map(s=>`مقاس ${s}: ${fresh?'+'+q[s]:have.includes(s)?sibOf(it,s).qty+' (متسجل)':q[s]||0}`).join('\n')}`))return false;
+function split(it,silent){const p=parts(it.size),total=+it.qty;if(p.length<2||total<1)return false;
+ const each=Math.floor(total/p.length),q=p.map((_,i)=>each+(i<total%p.length?1:0));
+ if(!silent&&!confirm(`${it.name}: تقسيم ${total} قطعة على المقاسات؟\n${p.map((s,i)=>`مقاس ${s}: ${q[i]}`).join('\n')}`))return false;
  const base=Object.assign({},it);let reused=false;
- add.forEach(s=>{const sib=sibOf(it,s);
-  if(sib){sib.qty+=q[s];sib.cost=base.cost;sib.price=base.price;}else if(!reused){it.size=s;it.qty=q[s];reused=true;}else db.inventory.push(Object.assign({},base,{id:Date.now()+Math.floor(Math.random()*1e6),size:s,qty:q[s],barcode:''}));});
+ p.forEach((s,i)=>{const sib=db.inventory.find(x=>x!==it&&x.name===base.name&&x.code===base.code&&(x.color||'')===(base.color||'')&&x.size===s);
+  if(sib){sib.qty+=q[i];sib.cost=base.cost;sib.price=base.price;}else if(!reused){it.size=s;it.qty=q[i];reused=true;}else db.inventory.push(Object.assign({},base,{id:Date.now()+Math.floor(Math.random()*1e6),size:s,qty:q[i],barcode:''}));});
  if(!reused)db.inventory.splice(db.inventory.indexOf(it),1);logAudit('تقسيم مقاسات',base.name+' '+base.size);return true;}
 ['saveItem','savePurchaseInvoice'].forEach(fn=>{const o=window[fn];window[fn]=function(){
  /* لو الكمية فاضية: قطعة لكل مقاس */
  if(fn==='saveItem'){const f=document.getElementById('inv-qty'),n=parts(document.getElementById('inv-size').value).length;if(n>1&&!f.value.trim())f.value=n;}
  const before=new Map(db.inventory.map(i=>[i.id,i.qty]));o.apply(this,arguments);
- let n=0;db.inventory.filter(i=>before.get(i.id)!==i.qty).forEach(it=>{if(split(it,true,true))n++;});
+ let n=0;db.inventory.filter(i=>before.get(i.id)!==i.qty).forEach(it=>{if(split(it,true))n++;});
  if(n){saveDB();renderAll();}};});
 /* زر واحد لتقسيم الأصناف القديمة */
 document.querySelector('[onclick="saveItem()"]').insertAdjacentHTML('afterend','<button type="button" class="btn btn-info" id="split-all">✂️ قسّم كل المقاسات القديمة</button>');
 document.getElementById('split-all').onclick=()=>{
  if(!currentUser||currentUser.role!=='admin')return alert('للأدمن فقط');
- const list=db.inventory.filter(i=>parts(i.size).length>1&&(+i.qty>0||parts(i.size).some(s=>sibOf(i,s))));
+ const list=db.inventory.filter(i=>parts(i.size).length>1&&+i.qty>0);
  if(!list.length)return alert('لا توجد أصناف تحتاج تقسيم');
- if(!confirm(`سيتم تقسيم ${list.length} صنف وحذف السطر القديم (المقاس المتسجل قبل كده كميته مش هتزيد):\n${list.map(i=>`${i.name} (${i.size}): ${i.qty} قطعة`).join('\n')}`))return;
+ if(!confirm(`سيتم تقسيم ${list.length} صنف وتوزيع كمية كل صنف على مقاساته:\n${list.map(i=>`${i.name} (${i.size}): ${i.qty} قطعة`).join('\n')}`))return;
  list.forEach(it=>split(it,true));saveDB();renderAll();alert('تم التقسيم');};
 /* الكاشير: زر تقسيم + مقاس يدوي */
 $('vz').insertAdjacentHTML('afterend','<div><button type="button" class="btn btn-info" id="sp" style="display:none">✂️ قسّم هذا الصنف إلى مقاسات</button><input id="ms-hand" placeholder="أو اكتب المقاس بإيدك (اختياري)" style="width:100%;padding:10px;margin:6px 0"></div>');
