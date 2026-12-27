@@ -2688,5 +2688,91 @@ const _add=addToCart;addToCart=function(){const size=$('ms-hand').value.trim(),i
  line.qty-=q;line.total=line.qty*line.price;if(!line.qty)posCart.splice(posCart.indexOf(line),1);posCart.push(copy);$('ms-hand').value='';renderPosCart();};
 })();
 </script>
+<script>
+(function () {
+  // مفتاح خاص بكل تليفون: لا يدخل في المزامنة ولا النسخ الاحتياطي
+  const KEY = 'alwaad_bio_v1';
+  const supported = !!(window.PublicKeyCredential && window.crypto && crypto.subtle &&
+    (location.protocol === 'https:' || location.hostname === 'localhost'));
+  const $id = id => document.getElementById(id);
+  const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
+  const save = d => localStorage.setItem(KEY, JSON.stringify(d));
+  const account = () => {
+    const v = $id('login-user').value;
+    if (v === 'admin') return { key: 'admin', name: 'الأدمن', pass: db.adminPass };
+    const s = db.sellers[v];
+    return s ? { key: 's:' + s.name, name: s.name, pass: s.pass } : null;
+  };
+  const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+  const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  const rnd = () => crypto.getRandomValues(new Uint8Array(32));
+  const hash = async t => b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)));
+
+  const box = document.createElement('div');
+  box.style.marginTop = '12px';
+  box.innerHTML = `
+    <button type="button" id="bio-login" class="btn btn-primary" style="width:100%;">👆 دخول بالبصمة</button>
+    <button type="button" id="bio-add" class="btn" style="width:100%;">تفعيل البصمة على هذا التليفون</button>
+    <button type="button" id="bio-del" class="btn" style="width:100%;margin-top:8px;">إلغاء البصمة من هذا التليفون</button>
+    <p id="bio-msg" style="font-size:13px;margin:8px 0 0;"></p>`;
+  $id('login-error').after(box);
+  const say = t => { $id('bio-msg').textContent = t; };
+
+  function refresh() {
+    const a = account(), on = !!(a && load()[a.key]);
+    $id('bio-login').style.display = supported && on ? '' : 'none';
+    $id('bio-add').style.display = supported && !on ? '' : 'none';
+    $id('bio-del').style.display = on ? '' : 'none';
+    say(supported ? '' : 'البصمة تعمل فقط عند فتح النظام من رابط https');
+  }
+
+  $id('bio-add').onclick = async () => {
+    const a = account();
+    if (!a || $id('login-pass').value !== a.pass) return say('اكتب كلمة المرور الصحيحة أولاً ثم اضغط تفعيل');
+    try {
+      const cred = await navigator.credentials.create({ publicKey: {
+        challenge: rnd(),
+        rp: { name: db.brandName },
+        user: { id: rnd(), name: a.name, displayName: a.name },
+        pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+        authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' },
+        timeout: 60000
+      } });
+      const d = load();
+      d[a.key] = { id: b64(cred.rawId), ph: await hash(a.pass) };
+      save(d); refresh(); say('تم تفعيل البصمة ✅');
+    } catch (e) { say('لم يتم التفعيل. تأكد أن التليفون عليه بصمة مسجلة.'); }
+  };
+
+  $id('bio-login').onclick = async () => {
+    const a = account(), rec = a && load()[a.key];
+    if (!rec) return;
+    try {
+      await navigator.credentials.get({ publicKey: {
+        challenge: rnd(),
+        allowCredentials: [{ type: 'public-key', id: bytes(rec.id), transports: ['internal'] }],
+        userVerification: 'required', timeout: 60000
+      } });
+      if (rec.ph !== await hash(a.pass)) {
+        const d = load(); delete d[a.key]; save(d); refresh();
+        return say('كلمة المرور اتغيرت. ادخل بها وفعّل البصمة من جديد.');
+      }
+      $id('login-pass').value = a.pass;
+      attemptLogin(); // نفس فحوصات الدخول العادي (إيقاف الحساب والصلاحيات)
+    } catch (e) { say('لم يتم التحقق من البصمة. حاول تاني أو ادخل بكلمة المرور.'); }
+  };
+
+  $id('bio-del').onclick = () => {
+    const a = account(), d = load();
+    if (!a || $id('login-pass').value !== a.pass) return say('اكتب كلمة المرور أولاً لإلغاء البصمة');
+    delete d[a.key]; save(d); refresh(); say('تم الإلغاء');
+  };
+
+  $id('login-user').addEventListener('change', refresh);
+  const _init = initLogin;
+  initLogin = function () { _init(); refresh(); };
+  refresh();
+})();
+</script>
 </body>
 </html>
