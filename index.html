@@ -2866,5 +2866,66 @@ var permX=k=>{if(!currentUser)return false;if(currentUser.role==='admin')return 
  renderAll();
 })();
 </script>
+<script>
+(function(){
+ const DAY=864e5,SEEN='alwaad_chat_seen';let col=null,unsub=null,msgs=[],busy=false,rec=null;
+ const el=(t,css,txt)=>{const e=document.createElement(t);if(css)e.style.cssText=css;if(txt!=null)e.textContent=txt;return e;};
+ const fab=el('button','position:fixed;left:12px;bottom:calc(90px + env(safe-area-inset-bottom,0px));z-index:9000;border:0;border-radius:30px;padding:12px 16px;background:#0f766e;color:#fff;font-size:18px;display:none','💬');
+ const win=el('div','position:fixed;inset:0;z-index:9001;background:var(--card,#fff);color:var(--text,#111);display:none;flex-direction:column;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)');
+ win.dir='rtl';
+ win.innerHTML=`<div style="display:flex;gap:8px;padding:10px"><b style="flex:1">💬 شات المحل (بيتمسح بعد 24 ساعة)</b><button id="ch-clear">مسح الكل</button><button id="ch-close">✖ إغلاق</button></div>
+ <div id="ch-list" style="flex:1;overflow:auto;padding:10px"></div>
+ <div style="display:flex;gap:6px;padding:8px"><button id="ch-img">📷</button><button id="ch-mic">🎤</button><input id="ch-text" style="flex:1;min-width:0;padding:10px" placeholder="اكتب رسالة"><button id="ch-send">إرسال</button></div>
+ <input id="ch-file" type="file" accept="image/*" hidden>`;
+ document.body.append(fab,win);
+ const $c=id=>document.getElementById('ch-'+id),open=()=>win.style.display==='flex';
+ async function send(type,body){
+  if(!col)return alert('الشات محتاج نت والمزامنة شغالة');
+  if(body.length>700000)return alert('الملف كبير');
+  try{await col.doc('chat_'+Date.now()+'_'+Math.random().toString(36).slice(2,7)).set({chat:true,by:currentUser.name,t:Date.now(),type,body});}
+  catch(e){alert('لم يتم الإرسال');}
+ }
+ function draw(){
+  const seen=+localStorage.getItem(SEEN)||0,n=msgs.filter(m=>m.t>seen&&m.by!==currentUser?.name).length;
+  if(!open()){fab.textContent=n?'💬 '+n:'💬';return;}
+  const list=$c('list');list.textContent='';
+  msgs.forEach(m=>{const b=el('div','margin:6px 0;padding:8px;border-radius:10px;background:rgba(15,118,110,.12)');
+   b.append(el('small','display:block;font-weight:bold',m.by+' - '+new Date(m.t).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'})));
+   if(m.type==='img'&&m.body.startsWith('data:image/')){const i=el('img','max-width:100%');i.src=m.body;b.append(i);}
+   else if(m.type==='voice'&&m.body.startsWith('data:audio/')){const a=el('audio','width:100%');a.controls=true;a.src=m.body;b.append(a);}
+   else b.append(el('div','white-space:pre-wrap',m.body));
+   list.append(b);});
+  list.scrollTop=list.scrollHeight;localStorage.setItem(SEEN,Date.now());fab.textContent='💬';
+ }
+ async function start(){
+  busy=true;
+  try{col=(await cloudRef()).parent;
+   unsub=col.where('chat','==',true).onSnapshot(s=>{const old=Date.now()-DAY;msgs=[];
+    s.forEach(d=>{const m=d.data();if(m.t<old)d.ref.delete().catch(()=>{});else msgs.push(m);});
+    msgs.sort((a,b)=>a.t-b.t);draw();},()=>{unsub=null;});
+  }catch(e){console.warn(e);}
+  busy=false;
+ }
+ setInterval(()=>{const on=!!currentUser&&!!db.firebaseConfig;fab.style.display=on?'':'none';if(!currentUser)win.style.display='none';
+  if(on&&!unsub&&!busy&&navigator.onLine)start();},3000);
+ setInterval(()=>{const old=Date.now()-DAY;if(msgs.some(m=>m.t<old)){msgs=msgs.filter(m=>m.t>=old);draw();}},60000);
+ fab.onclick=()=>{win.style.display='flex';$c('clear').style.display=currentUser.role==='admin'?'':'none';draw();};
+ $c('close').onclick=()=>{win.style.display='none';};
+ $c('send').onclick=()=>{const v=$c('text').value.trim();if(v){$c('text').value='';send('text',v);}};
+ $c('img').onclick=()=>$c('file').click();
+ $c('file').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const i=new Image(),u=URL.createObjectURL(f);
+  i.onload=()=>{const k=Math.min(1,1000/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);send('img',c.toDataURL('image/jpeg',.6));};i.src=u;};
+ $c('mic').onclick=async()=>{
+  if(rec)return rec.stop();
+  try{const st=await navigator.mediaDevices.getUserMedia({audio:true}),parts=[];
+   rec=new MediaRecorder(st,{audioBitsPerSecond:24000});const stop=setTimeout(()=>rec&&rec.stop(),30000);
+   rec.ondataavailable=e=>parts.push(e.data);
+   rec.onstop=()=>{clearTimeout(stop);st.getTracks().forEach(t=>t.stop());const r=new FileReader();r.onload=()=>send('voice',r.result);r.readAsDataURL(new Blob(parts,{type:rec.mimeType}));rec=null;$c('mic').textContent='🎤';};
+   rec.start();$c('mic').textContent='⏹';
+  }catch(e){rec=null;alert('اسمح للتطبيق باستخدام الميكروفون');}
+ };
+ $c('clear').onclick=async()=>{if(currentUser.role!=='admin'||!col||!confirm('مسح كل رسايل الشات؟'))return;const s=await col.where('chat','==',true).get();s.forEach(d=>d.ref.delete());};
+})();
+</script>
 </body>
 </html>
