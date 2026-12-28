@@ -211,7 +211,7 @@
                 <h3>📊 التقارير والملخص المالي</h3>
                 <div class="stats-grid">
                     <div class="stat-card"><h4>إجمالي المبيعات (صافي)</h4><p id="stat-sales">0 ج.م</p></div>
-                    <div class="stat-card"><h4>إجمالي فواتير المشتريات</h4><p id="stat-purchases">0 ج.م</p></div>
+                    <div class="stat-card"><h4>قيمة المشتريات (المخزن الفعلي)</h4><p id="stat-purchases">0 ج.م</p><small id="stat-invoices"></small></div>
                     <div class="stat-card"><h4>إجمالي المرتجعات (عملاء)</h4><p id="stat-returns" style="color:var(--danger);">0 ج.م</p></div>
                     <div class="stat-card"><h4>المصروفات والصيانة</h4><p id="stat-expenses">0 ج.م</p></div>
                     <div class="stat-card"><h4>مديونيات العملاء (الآجل)</h4><p id="stat-debts" style="color:#d97706;">0 ج.م</p></div>
@@ -1901,7 +1901,8 @@
             const estProfit = (netSales - netCost) - totalExpenses;
 
             document.getElementById('stat-sales').innerText = netSales.toFixed(2) + ' ج.م';
-            document.getElementById('stat-purchases').innerText = netPurchases.toFixed(2) + ' ج.م';
+            document.getElementById('stat-purchases').innerText = db.inventory.reduce((t, i) => t + (+i.qty || 0) * (+i.cost || 0), 0).toFixed(2) + ' ج.م';
+    document.getElementById('stat-invoices').innerText = 'فواتير الشراء المسجلة: ' + netPurchases.toFixed(2) + ' ج.م';
             document.getElementById('stat-returns').innerText = custReturns.toFixed(2) + ' ج.م';
             document.getElementById('stat-expenses').innerText = totalExpenses.toFixed(2) + ' ج.م';
             document.getElementById('stat-debts').innerText = totalDebts.toFixed(2) + ' ج.م';
@@ -2502,7 +2503,11 @@ const bySize=()=>{const c=new Intl.Collator('ar',{numeric:true}).compare,v=x=>St
 Z.count=()=>{if(!ok('stock'))return deny();panel('جرد المخزن',`<p>اكتب العدد الفعلي لما جردته فقط.</p><div class="sc"><table><tr>${head}<th>الفعلي</th></tr>${bySize().map(i=>`<tr>${cells(i)}<td><input class="zc" data-id="${i.id}" type="number" min="0"></td></tr>`).join('')}</table></div><button class="btn btn-primary" onclick="Z.apply()">اعتماد الجرد</button>`);};
 Z.apply=()=>{const ch=[...document.querySelectorAll('.zc')].filter(x=>x.value!=='').map(x=>({it:db.inventory.find(i=>String(i.id)===x.dataset.id),n:Math.floor(+x.value)})).filter(x=>x.it&&x.n>=0&&x.n!==+x.it.qty);
 if(!ch.length)return alert('لا توجد فروق');if(!confirm(ch.map(x=>`${x.it.name}: ${x.it.qty} ← ${x.n}`).join('\n')+'\nتعديل المخزن؟'))return;ch.forEach(x=>{logAudit('جرد',`${x.it.name}: ${x.it.qty} إلى ${x.n}`);x.it.qty=x.n;});saveDB();renderAll();Z.count();};
-Z.stock=()=>{if(!ok('report'))return deny();const t=k=>db.inventory.reduce((a,i)=>a+i.qty*(k?i[k]:1),0);panel('تقرير المخزن',`<p><b>الأصناف: ${db.inventory.length} | القطع: ${t()} | قيمة البيع: ${f(t('price'))}${can('seeCost')?' | التكلفة: '+f(t('cost')):''}</b></p><div class="sc"><table><tr>${head}</tr>${bySize().map((i,n,l)=>`<tr>${cells(i)}</tr>`+(l[n+1]&&l[n+1].name===i.name&&l[n+1].code===i.code?'':`<tr style="background:rgba(15,118,110,.15)"><td colspan="12"><b>إجمالي ${E(i.name)}: ${l.filter(x=>x.name===i.name&&x.code===i.code).reduce((t,x)=>t+(+x.qty||0),0)} قطعة</b></td></tr>`)).join('')}</table></div>`);};
+Z.stock=()=>{if(!ok('report'))return deny();const see=can('seeCost'),all=bySize(),
+ pcs=l=>l.reduce((t,i)=>t+(+i.qty||0),0),sum=(l,k)=>l.reduce((t,i)=>t+(+i.qty||0)*(+i[k]||0),0),C=sum(all,'cost');
+ const row=i=>`<tr><td>${E(i.code)}</td><td>${E(i.name)} ${E(i.size||'')} ${E(i.color||'')}</td>${see?`<td>${f(i.cost)}</td><td>${f((+i.qty||0)*(+i.cost||0))}</td><td>${f((+i.cost||0)*1.5)}</td><td>${f((+i.cost||0)*1.35)}</td>`:''}<td>${f(i.price)}</td><td>${i.qty}</td></tr>`;
+ const foot=(i,l)=>{const g=l.filter(x=>x.name===i.name&&x.code===i.code);return `<tr style="background:rgba(15,118,110,.15)"><td colspan="12"><b>إجمالي ${E(i.name)}: ${pcs(g)} قطعة${see?' | التكلفة '+f(sum(g,'cost')):''}</b></td></tr>`;};
+ panel('تقرير المخزن',`<p><b>الأصناف: ${all.length} | القطع: ${pcs(all)}<br>${see?`التكلفة: ${f(C)}<br>قيمة البيع +50%: ${f(C*1.5)}<br>قيمة البيع +35%: ${f(C*1.35)}`:`قيمة البيع: ${f(sum(all,'price'))}`}</b></p><div class="sc"><table><tr><th>الكود</th><th>الصنف</th>${see?'<th>تكلفة القطعة</th><th>جملة التكلفة</th><th>بيع +50%</th><th>بيع +35%</th>':''}<th>السعر</th><th>الرصيد</th></tr>${all.map((i,n,l)=>row(i)+(l[n+1]&&l[n+1].name===i.name&&l[n+1].code===i.code?'':foot(i,l))).join('')}</table></div>`);};
 /* الصلاحيات */
 Z.perms=()=>{if(!isA())return;panel('صلاحيات البائعين',db.sellers.map((s,n)=>`<h4>${E(s.name)}</h4>${Object.entries(PL).map(([k,l])=>`<label style="display:block"><input type="checkbox" ${((db.extraPerms||{})[s.name]||{})[k]?'checked':''} onchange="Z.perm(${n},'${k}',this.checked)"> ${l}</label>`).join('')}`).join('')||'<p>أضف البائعين أولاً</p>');};
 Z.perm=(n,k,v)=>{db.extraPerms=db.extraPerms||{};const s=db.sellers[n].name;db.extraPerms[s]=Object.assign({},db.extraPerms[s],{[k]:v});saveDB();};
