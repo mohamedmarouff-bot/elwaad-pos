@@ -2927,5 +2927,39 @@ var permX=k=>{if(!currentUser)return false;if(currentUser.role==='admin')return 
  $c('clear').onclick=async()=>{if(currentUser.role!=='admin'||!col||!confirm('مسح كل رسايل الشات؟'))return;const s=await col.where('chat','==',true).get();s.forEach(d=>d.ref.delete());};
 })();
 </script>
+<script>
+(function(){
+ const KEEP=30*864e5,LIVE=150000;let ref=null,who='',busy=false;
+ async function col(){return (await cloudRef()).parent;}
+ const live=()=>currentUser&&currentUser.role!=='admin'&&!document.hidden&&db.firebaseConfig?currentUser.name:'';
+ async function tick(){
+  if(busy)return;busy=true;
+  try{const n=live();
+   if(ref&&n!==who){ref.set({out:Date.now()},{merge:true}).catch(()=>{});ref=null;}
+   if(n){const now=Date.now();
+    if(!ref){const c=await col();ref=c.doc('ses_'+now+'_'+Math.random().toString(36).slice(2,7));who=n;ref.set({ses:true,by:n,in:now,seen:now,out:0}).catch(()=>{});}
+    else ref.set({seen:now},{merge:true}).catch(()=>{});}
+  }catch(e){console.warn(e);}
+  busy=false;
+ }
+ let last='',beat=0;
+ setInterval(()=>{const n=live();if(n!==last||Date.now()-beat>60000){last=n;beat=Date.now();tick();}},3000);
+ document.addEventListener('visibilitychange',()=>{last=live();tick();});
+ const t=x=>new Date(x).toLocaleString('ar-EG',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'});
+ window.SES=async function(){
+  if(!currentUser||currentUser.role!=='admin')return;
+  try{const s=await (await col()).where('ses','==',true).get(),l=[],now=Date.now();
+   s.forEach(d=>{const m=d.data();if(m.in<now-KEEP)d.ref.delete().catch(()=>{});else l.push(m);});
+   l.sort((a,b)=>b.in-a.in);
+   const on=m=>!m.out&&now-m.seen<LIVE;
+   const state=db.sellers.map(x=>{const mine=l.filter(m=>m.by===x.name),o=mine.some(on);return `<p><b>${escapeHTML(x.name)}</b>: ${o?'🟢 فاتح':'🔴 قافل'}${!o&&mine.length?' - آخر ظهور '+t(Math.max(...mine.map(m=>m.out||m.seen))):''}</p>`;}).join('');
+   panel('فتح وقفل البائعين',state+`<div class="sc"><table><tr><th>البائع</th><th>فتح</th><th>قفل</th><th>دقايق</th></tr>${l.map(m=>{const end=on(m)?now:(m.out||m.seen);return `<tr><td>${escapeHTML(m.by)}</td><td>${t(m.in)}</td><td>${on(m)?'لسه فاتح':t(end)}</td><td>${Math.round((end-m.in)/60000)}</td></tr>`;}).join('')}</table></div>`);
+  }catch(e){alert('محتاج نت والمزامنة شغالة');}
+ };
+ const _home=home;home=function(){_home();const h=document.getElementById('sec-home'),g=h&&h.querySelector('.tiles');
+  if(g&&currentUser&&currentUser.role==='admin')g.insertAdjacentHTML('beforeend','<button onclick="SES()"><i style="background:#4338ca">🕒</i><span>فتح وقفل البائعين</span></button>');};
+ renderAll();
+})();
+</script>
 </body>
 </html>
