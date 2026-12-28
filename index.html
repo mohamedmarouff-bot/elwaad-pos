@@ -2509,11 +2509,17 @@ Z.excel=()=>{if(!ok('report')||!permX('export'))return deny();const see=can('see
  bySize().forEach(i=>{const c=+i.cost||0;rows.push([i.code,i.name,i.size||'',i.color||'',...(see?[f(c),f((+i.qty||0)*c),f(c*(1+repP()[0]/100)),f(c*(1+repP()[1]/100))]:[]),f(i.price),i.qty]);});
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
  a.download='تقرير-المخزن-'+iso()+'.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);};
-Z.stock=()=>{if(!ok('report'))return deny();const see=can('seeCost'),all=bySize(),
- pcs=l=>l.reduce((t,i)=>t+(+i.qty||0),0),sum=(l,k)=>l.reduce((t,i)=>t+(+i.qty||0)*(+i[k]||0),0),C=sum(all,'cost');
- const row=i=>`<tr><td>${E(i.code)}</td><td>${E(i.name)} ${E(i.size||'')} ${E(i.color||'')}</td>${see?`<td>${f(i.cost)}</td><td>${f((+i.qty||0)*(+i.cost||0))}</td><td>${f((+i.cost||0)*(1+repP()[0]/100))}</td><td>${f((+i.cost||0)*(1+repP()[1]/100))}</td>`:''}<td>${f(i.price)}</td><td>${i.qty}</td></tr>`;
- const foot=(i,l)=>{const g=l.filter(x=>x.name===i.name&&x.code===i.code);return `<tr style="background:rgba(15,118,110,.15)"><td colspan="12"><b>إجمالي ${E(i.name)}: ${pcs(g)} قطعة${see?' | التكلفة '+f(sum(g,'cost')):''}</b></td></tr>`;};
- panel('تقرير المخزن',`<button class="btn btn-info" onclick="Z.excel()">📥 تصدير Excel</button><p><b>الأصناف: ${all.length} | القطع: ${pcs(all)}<br>${see?`التكلفة: ${f(C)}<br>قيمة البيع +${repP()[0]}%: ${f(C*(1+repP()[0]/100))}<br>قيمة البيع +${repP()[1]}%: ${f(C*(1+repP()[1]/100))}`:`قيمة البيع: ${f(sum(all,'price'))}`}</b></p><div class="sc"><table><tr><th>الكود</th><th>الصنف</th>${see?'<th>تكلفة القطعة</th><th>جملة التكلفة</th><th>بيع +${repP()[0]}%</th><th>بيع +${repP()[1]}%</th>':''}<th>السعر</th><th>الرصيد</th></tr>${all.map((i,n,l)=>row(i)+(l[n+1]&&l[n+1].name===i.name&&l[n+1].code===i.code?'':foot(i,l))).join('')}</table></div>`);};
+Z.stock=()=>{if(!ok('report'))return deny();const see=can('seeCost'),all=bySize(),[p1,p2]=repP(),
+ pcs=l=>l.reduce((t,i)=>t+(+i.qty||0),0),C=all.reduce((t,i)=>t+(+i.qty||0)*(+i.cost||0),0);
+ /* المتباع: السعر بعد خصم الفاتورة مقارنة بالتكلفة */
+ const G=[{p:p1,c:'rgba(34,197,94,.22)'},{p:p2,c:'rgba(249,178,22,.3)'},{p:null,c:'rgba(220,38,38,.18)'}].map(g=>({...g,n:0,cost:0,sale:0})),sold={};
+ db.sales.forEach(s=>{const gross=(s.items||[]).reduce((t,x)=>t+(+x.total||0),0),k=gross&&s.net!=null?s.net/gross:1;
+  (s.items||[]).forEach(x=>{const c=+x.cost||0,q=+x.qty||0,u=(+x.price||0)*k;if(!c||!q)return;const m=(u/c-1)*100,n=m>=(p1+p2)/2?0:m>=p2-1?1:2;
+   G[n].n+=q;G[n].cost+=c*q;G[n].sale+=u*q;(sold[x.itemId]=sold[x.itemId]||[0,0,0])[n]+=q;});});
+ const name=n=>G[n].p===null?`أقل من ${p2}%`:`مكسب ${G[n].p}%`;
+ const top=see?G.map((g,n)=>g.p===null&&!g.n?'':`<div style="background:${g.c};padding:8px;border-radius:8px;margin:6px 0"><b>اتباع ب${name(n)}: ${g.n} قطعة</b><br>التكلفة ${f(g.cost)} | البيع ${f(g.sale)} | المكسب ${f(g.sale-g.cost)}</div>`).join(''):'';
+ const row=i=>{const h=see&&sold[i.id],n=h?h.indexOf(Math.max(...h)):-1;return `<tr${h?` style="background:${G[n].c}"`:''}><td>${E(i.code)}</td><td>${E(i.name)} ${E(i.size||'')} ${E(i.color||'')}${h?h.map((q,j)=>q?`<br><small><b>✔ اتباع ${q} ب${name(j)}</b></small>`:'').join(''):''}</td>${see?`<td>${f((+i.qty||0)*(+i.cost||0))}</td>`:''}<td>${f(i.price)}</td><td>${i.qty}</td></tr>`;};
+ panel('تقرير المخزن',`<button class="btn btn-info" onclick="Z.excel()">📥 تصدير Excel</button><p><b>الأصناف: ${all.length} | القطع: ${pcs(all)}${see?`<br>التكلفة: ${f(C)}<br>قيمة البيع +${p1}%: ${f(C*(1+p1/100))}<br>قيمة البيع +${p2}%: ${f(C*(1+p2/100))}`:''}</b></p>${top}<div class="sc"><table><tr><th>الكود</th><th>الصنف</th>${see?'<th>إجمالي التكلفة</th>':''}<th>سعر البيع</th><th>الرصيد</th></tr>${all.map(row).join('')}</table></div>`);};
 /* الصلاحيات */
 Z.perms=()=>{if(!isA())return;panel('صلاحيات البائعين',db.sellers.map((s,n)=>`<h4>${E(s.name)}</h4>${Object.entries(PL).map(([k,l])=>`<label style="display:block"><input type="checkbox" ${(((db.extraPerms||{})[s.name]||{})[k]??k==='items')?'checked':''} onchange="Z.perm(${n},'${k}',this.checked)"> ${l}</label>`).join('')}`).join('')||'<p>أضف البائعين أولاً</p>');};
 Z.perm=(n,k,v)=>{db.extraPerms=db.extraPerms||{};const s=db.sellers[n].name;db.extraPerms[s]=Object.assign({},db.extraPerms[s],{[k]:v});saveDB();};
