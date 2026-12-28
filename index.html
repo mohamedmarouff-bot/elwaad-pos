@@ -962,7 +962,7 @@
                     <div class="receipt-total">الصافي: ${Number(inv.net || 0).toFixed(2)} ج.م</div>
                     <div>المدفوع: ${Number(inv.paid ?? inv.net ?? 0).toFixed(2)} ج.م</div>
                     <div>المتبقي: ${Number(inv.remain || 0).toFixed(2)} ج.م</div>
-                    <div class="receipt-center" style="margin-top:12px;">شكراً لزيارتكم ❤️</div>
+                    <div class="receipt-center" style="margin-top:12px;">${escapeHTML(db.receiptNote||'شكراً لزيارتكم ❤️')}</div>
                 </div>`;
             area.style.display = 'block';
             window.print();
@@ -2474,7 +2474,7 @@ html.th-photo body{background:var(--photo) center/cover fixed!important}html.th-
 <script>
 (function(){
 const Z={};window.Z=Z;const f=n=>(+n||0).toFixed(2),iso=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
-const PL={credit:'البيع الآجل',pay:'تسجيل دفعات العملاء',editCust:'ملفات العملاء وتعديلها',stock:'الجرد وتعديل المخزن',report:'تقرير المخزن',whats:'إرسال واتساب',markup:'تغيير نسبة زيادة الآجل'};
+const PL={credit:'البيع الآجل',pay:'تسجيل دفعات العملاء',editCust:'ملفات العملاء وتعديلها',stock:'الجرد وتعديل المخزن',report:'تقرير المخزن',whats:'إرسال واتساب',markup:'تغيير نسبة زيادة الآجل',items:'إضافة وتعديل الأصناف',del:'حذف صنف أو فاتورة بيع',export:'تصدير Excel',today:'رؤية مبيعات اليوم'};
 const ok=k=>isA()||!!(currentUser&&((db.extraPerms||{})[currentUser.name]||{})[k]);
 const deny=()=>alert('ليس لديك صلاحية، راجع الأدمن');
 /* المظهر */
@@ -2503,13 +2503,19 @@ const bySize=()=>{const c=new Intl.Collator('ar',{numeric:true}).compare,v=x=>St
 Z.count=()=>{if(!ok('stock'))return deny();panel('جرد المخزن',`<p>اكتب العدد الفعلي لما جردته فقط.</p><div class="sc"><table><tr>${head}<th>الفعلي</th></tr>${bySize().map(i=>`<tr>${cells(i)}<td><input class="zc" data-id="${i.id}" type="number" min="0"></td></tr>`).join('')}</table></div><button class="btn btn-primary" onclick="Z.apply()">اعتماد الجرد</button>`);};
 Z.apply=()=>{const ch=[...document.querySelectorAll('.zc')].filter(x=>x.value!=='').map(x=>({it:db.inventory.find(i=>String(i.id)===x.dataset.id),n:Math.floor(+x.value)})).filter(x=>x.it&&x.n>=0&&x.n!==+x.it.qty);
 if(!ch.length)return alert('لا توجد فروق');if(!confirm(ch.map(x=>`${x.it.name}: ${x.it.qty} ← ${x.n}`).join('\n')+'\nتعديل المخزن؟'))return;ch.forEach(x=>{logAudit('جرد',`${x.it.name}: ${x.it.qty} إلى ${x.n}`);x.it.qty=x.n;});saveDB();renderAll();Z.count();};
+Z.excel=()=>{if(!ok('report')||!permX('export'))return deny();const see=can('seeCost'),
+ q=v=>{v=String(v??'');if(/^[=+\-@]/.test(v)&&isNaN(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"';};
+ const rows=[['الكود','الصنف','المقاس','اللون',...(see?['تكلفة القطعة','جملة التكلفة','بيع +'+repP()[0]+'%','بيع +'+repP()[1]+'%']:[]),'السعر','الرصيد']];
+ bySize().forEach(i=>{const c=+i.cost||0;rows.push([i.code,i.name,i.size||'',i.color||'',...(see?[f(c),f((+i.qty||0)*c),f(c*(1+repP()[0]/100)),f(c*(1+repP()[1]/100))]:[]),f(i.price),i.qty]);});
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
+ a.download='تقرير-المخزن-'+iso()+'.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);};
 Z.stock=()=>{if(!ok('report'))return deny();const see=can('seeCost'),all=bySize(),
  pcs=l=>l.reduce((t,i)=>t+(+i.qty||0),0),sum=(l,k)=>l.reduce((t,i)=>t+(+i.qty||0)*(+i[k]||0),0),C=sum(all,'cost');
- const row=i=>`<tr><td>${E(i.code)}</td><td>${E(i.name)} ${E(i.size||'')} ${E(i.color||'')}</td>${see?`<td>${f(i.cost)}</td><td>${f((+i.qty||0)*(+i.cost||0))}</td><td>${f((+i.cost||0)*1.5)}</td><td>${f((+i.cost||0)*1.35)}</td>`:''}<td>${f(i.price)}</td><td>${i.qty}</td></tr>`;
+ const row=i=>`<tr><td>${E(i.code)}</td><td>${E(i.name)} ${E(i.size||'')} ${E(i.color||'')}</td>${see?`<td>${f(i.cost)}</td><td>${f((+i.qty||0)*(+i.cost||0))}</td><td>${f((+i.cost||0)*(1+repP()[0]/100))}</td><td>${f((+i.cost||0)*(1+repP()[1]/100))}</td>`:''}<td>${f(i.price)}</td><td>${i.qty}</td></tr>`;
  const foot=(i,l)=>{const g=l.filter(x=>x.name===i.name&&x.code===i.code);return `<tr style="background:rgba(15,118,110,.15)"><td colspan="12"><b>إجمالي ${E(i.name)}: ${pcs(g)} قطعة${see?' | التكلفة '+f(sum(g,'cost')):''}</b></td></tr>`;};
- panel('تقرير المخزن',`<p><b>الأصناف: ${all.length} | القطع: ${pcs(all)}<br>${see?`التكلفة: ${f(C)}<br>قيمة البيع +50%: ${f(C*1.5)}<br>قيمة البيع +35%: ${f(C*1.35)}`:`قيمة البيع: ${f(sum(all,'price'))}`}</b></p><div class="sc"><table><tr><th>الكود</th><th>الصنف</th>${see?'<th>تكلفة القطعة</th><th>جملة التكلفة</th><th>بيع +50%</th><th>بيع +35%</th>':''}<th>السعر</th><th>الرصيد</th></tr>${all.map((i,n,l)=>row(i)+(l[n+1]&&l[n+1].name===i.name&&l[n+1].code===i.code?'':foot(i,l))).join('')}</table></div>`);};
+ panel('تقرير المخزن',`<button class="btn btn-info" onclick="Z.excel()">📥 تصدير Excel</button><p><b>الأصناف: ${all.length} | القطع: ${pcs(all)}<br>${see?`التكلفة: ${f(C)}<br>قيمة البيع +${repP()[0]}%: ${f(C*(1+repP()[0]/100))}<br>قيمة البيع +${repP()[1]}%: ${f(C*(1+repP()[1]/100))}`:`قيمة البيع: ${f(sum(all,'price'))}`}</b></p><div class="sc"><table><tr><th>الكود</th><th>الصنف</th>${see?'<th>تكلفة القطعة</th><th>جملة التكلفة</th><th>بيع +${repP()[0]}%</th><th>بيع +${repP()[1]}%</th>':''}<th>السعر</th><th>الرصيد</th></tr>${all.map((i,n,l)=>row(i)+(l[n+1]&&l[n+1].name===i.name&&l[n+1].code===i.code?'':foot(i,l))).join('')}</table></div>`);};
 /* الصلاحيات */
-Z.perms=()=>{if(!isA())return;panel('صلاحيات البائعين',db.sellers.map((s,n)=>`<h4>${E(s.name)}</h4>${Object.entries(PL).map(([k,l])=>`<label style="display:block"><input type="checkbox" ${((db.extraPerms||{})[s.name]||{})[k]?'checked':''} onchange="Z.perm(${n},'${k}',this.checked)"> ${l}</label>`).join('')}`).join('')||'<p>أضف البائعين أولاً</p>');};
+Z.perms=()=>{if(!isA())return;panel('صلاحيات البائعين',db.sellers.map((s,n)=>`<h4>${E(s.name)}</h4>${Object.entries(PL).map(([k,l])=>`<label style="display:block"><input type="checkbox" ${(((db.extraPerms||{})[s.name]||{})[k]??k==='items')?'checked':''} onchange="Z.perm(${n},'${k}',this.checked)"> ${l}</label>`).join('')}`).join('')||'<p>أضف البائعين أولاً</p>');};
 Z.perm=(n,k,v)=>{db.extraPerms=db.extraPerms||{};const s=db.sellers[n].name;db.extraPerms[s]=Object.assign({},db.extraPerms[s],{[k]:v});saveDB();};
 const _whats=X.whats;X.whats=()=>ok('whats')?_whats():deny();
 const _home=home;home=function(){_home();const h=$('sec-home');if(!h||!currentUser)return;
@@ -2825,6 +2831,39 @@ const _add=addToCart;addToCart=function(){const size=$('ms-hand').value.trim(),i
   [...body.rows].sort((a,b)=>cmp(txt(a,1),txt(b,1))||cmp(txt(a,3),txt(b,3))||cmp(txt(a,2),txt(b,2))).forEach(r=>body.appendChild(r));
   watch();}
  const obs=new MutationObserver(sortRows);sortRows();
+})();
+</script>
+<script>
+var repP=()=>[db.repP1??50,db.repP2??35];
+var permX=k=>{if(!currentUser)return false;if(currentUser.role==='admin')return true;const v=((db.extraPerms||{})[currentUser.name]||{})[k];return v??(k==='items');};
+(function(){
+ const $i=id=>document.getElementById(id),esc=v=>escapeHTML(String(v??'')),no=()=>alert('ليس لديك صلاحية، راجع الأدمن');
+ const _save=saveItem;saveItem=function(){return permX('items')?_save.apply(this,arguments):no();};
+ window.XP={
+  today(){if(!permX('today'))return no();const d=new Date().toLocaleDateString('ar-EG'),l=db.sales.filter(x=>x.date===d);
+   panel('مبيعات اليوم',`<p><b>الفواتير: ${l.length} | الإجمالي: ${l.reduce((t,x)=>t+(+x.total||0),0).toFixed(2)} ج.م</b></p>${l.map(x=>`<p>#${x.id} - ${esc(x.seller)} - ${(+x.total||0).toFixed(2)}</p>`).join('')}`);},
+  del(){if(!permX('del'))return no();
+   const btn=c=>`<button class="btn btn-danger" onclick="${c}">🗑</button>`;
+   panel('حذف صنف أو فاتورة',`<h4>فواتير البيع</h4>${db.sales.slice().reverse().slice(0,50).map(x=>`<p>${btn(`XP.sale(${Number(x.id)})`)} #${x.id} - ${esc(x.date)} - ${(+x.total||0).toFixed(2)}</p>`).join('')}<h4>الأصناف</h4>${db.inventory.map((x,n)=>`<p>${btn(`XP.item(${n})`)} ${esc(x.name)} ${esc(x.size)} ${esc(x.color)} (${x.qty})</p>`).join('')}`);},
+  item(n){if(!permX('del'))return no();deleteItem(n);XP.del();},
+  sale(id){if(!permX('del'))return no();const r=requireAdmin;requireAdmin=()=>true;try{deleteSale(id);}finally{requireAdmin=r;}XP.del();},
+  wipe(){if(!permX('admin-only'))return no();if(prompt('مسح كل المبيعات والمشتريات والمرتجعات والمصروفات من كل التليفونات. اكتب كلمة مرور الأدمن:')!==db.adminPass)return alert('لم يتم المسح');
+   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));a.download='نسخة-قبل-المسح-'+Date.now()+'.json';document.body.appendChild(a);a.click();a.remove();
+   if(!confirm('اتأكد إن ملف النسخة الاحتياطية نزل في التنزيلات. أكمل المسح؟'))return;
+   ['sales','purchases','returns','expenses'].forEach(k=>{if(Array.isArray(db[k]))db[k].length=0;});saveDB();renderAll();alert('تم المسح');}
+ };
+ $i('sec-settings').insertAdjacentHTML('beforeend',`<div class="card"><h3>إعدادات إضافية</h3>
+  <div class="form-group"><label>نسبة البيع الأولى في التقرير %</label><input type="number" id="x-p1" min="0"></div>
+  <div class="form-group"><label>نسبة البيع الثانية في التقرير %</label><input type="number" id="x-p2" min="0"></div>
+  <div class="form-group"><label>الجملة أسفل الفاتورة</label><input type="text" id="x-note"></div>
+  <button type="button" class="btn btn-primary" id="x-save">حفظ</button>
+  <button type="button" class="btn btn-danger" id="x-wipe">مسح المبيعات والمشتريات</button></div>`);
+ const fill=()=>{[$i('x-p1').value,$i('x-p2').value]=repP();$i('x-note').value=db.receiptNote||'';};fill();
+ $i('x-save').onclick=()=>{if(!permX('admin-only'))return no();db.repP1=Math.max(0,+$i('x-p1').value||0);db.repP2=Math.max(0,+$i('x-p2').value||0);db.receiptNote=$i('x-note').value.trim();saveDB();alert('تم الحفظ');};
+ $i('x-wipe').onclick=XP.wipe;
+ const _home=home;home=function(){_home();fill();const t=$i('sec-home')&&$i('sec-home').querySelector('.tiles');if(!t)return;
+  [['today','📅','مبيعات اليوم'],['del','🗑','حذف']].forEach(([k,ic,n])=>{if(permX(k))t.insertAdjacentHTML('beforeend',`<button onclick="XP.${k}()"><i style="background:#4338ca">${ic}</i><span>${n}</span></button>`);});};
+ renderAll();
 })();
 </script>
 </body>
